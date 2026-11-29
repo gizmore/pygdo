@@ -29,5 +29,10 @@ def href(module_name: str, method_name: str, append: str = '', fmt: str = 'html'
     return f"/{'.'.join(parts)}?{urlencode(technical, doseq=True)}"
 
 
+def absolute_url(path: str) -> str:
+    """Convert an already site-root-relative path to an absolute URL."""
+    return f'{Application.PROTOCOL}://{Application.domain()}{Application.get_current_port()}{path}'
+
+
 def url(module_name: str, method_name: str, append: str = '', fmt: str = 'html', positional: tuple|list = ()):
-    return Application.PROTOCOL + "://" + Application.domain() + Application.get_current_port(':') + Application.web_root().rstrip('/') + href(module_name, method_name, append, fmt, positional)
+    return absolute_url(Application.web_root().rstrip('/') + href(module_name, method_name, append, fmt, positional))

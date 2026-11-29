@@ -175,6 +175,11 @@ class Method(WithPermissionCheck, WithEnv, WithError, GDT):
         """
         return ''
 
+    @classmethod
+    def gdo_cli_literal_tail(cls) -> bool:
+        """Pass the input after the command name as one literal argument."""
+        return False
+
     def gdo_in_private(self) -> bool:
         """
         Indicate if a command works in private.

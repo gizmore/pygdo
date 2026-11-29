@@ -22,6 +22,14 @@ class Parser:
         self._session = session
 
     def parse(self, line: str) -> Method:
+        parts = line.lstrip().split(maxsplit=1)
+        if parts:
+            klass = ModuleLoader.instance().get_method_type(parts[0])
+            if klass and klass.gdo_cli_literal_tail():
+                method = self.decorate_method(klass())
+                if len(parts) == 2:
+                    method._raw_args.pargs.append(parts[1])
+                return method
         line = line.strip()
         lines = self.split_commands(line)
         methods = []

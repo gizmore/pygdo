@@ -472,12 +472,10 @@ class Application:
 
     @classmethod
     def get_current_port(cls, pre_colon: str = ':') -> str:
-        if cls.is_tls() or Application.config('core.force_tls', '0') == '1':
-            port = Application.config('core.tls_port')
-            return '' if not port or port == '443' else pre_colon + port
-        else:
-            port = Application.config('core.port')
-            return '' if not port or port == '80' else pre_colon + port
+        use_tls_port = cls.is_tls() or cls.config('core.force_tls', '0') == '1'
+        port = cls.config('core.tls_port' if use_tls_port else 'core.port')
+        # Tolerate mixed HTTP/HTTPS defaults in site configuration.
+        return '' if not port or str(port) in ('80', '443') else pre_colon + str(port)
 
     @classmethod
     async def execute_queue(cls) -> None:
