@@ -84,6 +84,10 @@ class GDO_Module(WithModuleConfig, GDO):
     def gdo_is_site_module(self) -> bool:
         return False
 
+    def gdo_sitemap_entries(self) -> tuple[tuple[str, str], ...]:
+        """Opt in public, canonical pages as (root-relative path, label) pairs."""
+        return ()
+
     def gdo_main_method_name(self) -> str:
         """The method rendered when this module is configured as the site root."""
         return 'welcome'

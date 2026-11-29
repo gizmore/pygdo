@@ -257,7 +257,10 @@ async def app(scope, receive, send):
 
                 mode = args.get_mode()
                 page = Application.get_page()
-                if Application.get_mode() == Mode.render_html:
+                if mode == Mode.render_xml:
+                    result = page.result(result).method(method).render_xml()
+                    Application.header('Content-Type', 'application/xml; charset=UTF-8')
+                elif Application.get_mode() == Mode.render_html:
                     Application.header('Content-Type', 'text/html; charset=UTF-8')
                     page.init_sidebars()
                     result = page.result(result).method(method).render_html()

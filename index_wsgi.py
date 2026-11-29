@@ -355,6 +355,8 @@ def pygdo_application(environ, start_response):
                 Application.header('Content-Type', 'application/json; Charset=UTF-8')
             elif mode == Mode.render_txt:
                 Application.header('Content-Type', 'text/plain; Charset=UTF-8')
+            elif mode == Mode.render_xml:
+                Application.header('Content-Type', 'application/xml; Charset=UTF-8')
             elif mode == Mode.render_rss:
                 Application.header('Content-Type', 'application/rss+xml; Charset=UTF-8')
 

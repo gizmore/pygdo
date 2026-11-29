@@ -50,7 +50,10 @@ class ParseArgs(WithPygdo):
     def add_path_vars(self, url: str):
         if not url:
             return
-        parts = url.lstrip('/').split('.')
+        route = url.lstrip('/')
+        if route == 'sitemap.xml':
+            route = 'core.sitemap.xml'
+        parts = route.split('.')
         if len(parts) < 3 or not parts[0] or not parts[1] or not parts[-1]:
             raise GDOModuleException('')
         self.module, self.method = parts[:2]

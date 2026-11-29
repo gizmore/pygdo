@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import hmac
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 from typing import Type
 
@@ -20,6 +22,16 @@ if TYPE_CHECKING:
 class WithPermissionCheck:
 
     CACHE: dict[Type['WithPermissionCheck'],dict['GDO_User',bool]] = {}
+    _USE_CACHE = ContextVar('gdo_method_permission_use_cache', default=True)
+
+    @classmethod
+    @contextmanager
+    def without_permission_cache(cls):
+        token = cls._USE_CACHE.set(False)
+        try:
+            yield
+        finally:
+            cls._USE_CACHE.reset(token)
 
     def has_permission(self, user: 'GDO_User', display_error: bool = True) -> bool:
         if (self.gdo_user_permission() or self.gdo_needs_authentication()) and not user.is_system() and not user.is_authenticated():
@@ -27,9 +39,8 @@ class WithPermissionCheck:
         # A cached permission never substitutes for a current balance check.
         if not self.has_price_permission(user, display_error):
             return False
-        if not (cached := self.CACHE.get(self.__class__)):
-            self.CACHE[self.__class__] = cached = {}
-        if cached.get(user):
+        cached = self.CACHE.setdefault(self.__class__, {}) if self._USE_CACHE.get() else None
+        if cached is not None and cached.get(user):
             return True
         GDO_Permission = LazyImporter.import_once('from gdo.core.GDO_Permission import GDO_Permission')
         typestr = self.gdo_user_type()
@@ -59,7 +70,8 @@ class WithPermissionCheck:
             return False if not display_error else self.err_method_disabled()
         if self._disabled_in_server(self._env_server):
             return False if not display_error else self.err_method_disabled()
-        cached[user] = True
+        if cached is not None:
+            cached[user] = True
         return True
 
     def has_price_permission(self, user: 'GDO_User', display_error: bool = True) -> bool:
