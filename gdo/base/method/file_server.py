@@ -1,5 +1,6 @@
 import mimetypes
 import os
+import re
 import time
 from html import escape
 from html.parser import HTMLParser
@@ -10,6 +11,7 @@ from os import path
 from gdo.base.Application import Application
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.GDT import GDT
+from gdo.base.GDT_RawResponse import GDT_RawResponse
 from gdo.base.Method import Method
 from gdo.base.Util import hdr, Files, msg, module_config_value, module_enabled, Strings
 from gdo.core.GDT_String import GDT_String
@@ -35,6 +37,28 @@ table { border-collapse: collapse; display: block; overflow-x: auto; }
 th, td { border: 1px solid #8886; padding: .4rem .7rem; }
 @media (prefers-color-scheme: dark) { a { color: #7cdbb4; } blockquote { color: #bbb; } }
 '''
+
+
+def video_byte_range(header: str, size: int) -> tuple[int, int] | None:
+    """Return (offset, length); None means ignore, zero length means unsatisfiable."""
+    if len(header) > 128:
+        return None
+    match = re.fullmatch(r'bytes=([0-9]*)-([0-9]*)', header.strip(), re.IGNORECASE)
+    if not match:
+        return None
+    first, last = match.groups()
+    if not first:
+        if not last:
+            return None
+        length = min(int(last), size)
+        return size - length, length
+    start = int(first)
+    end = int(last) if last else None
+    if end is not None and end < start:
+        return None
+    if start >= size:
+        return 0, 0
+    return start, (size - 1 if end is None else min(end, size - 1)) - start + 1
 
 
 class MarkdownMetadata(HTMLParser):
@@ -162,7 +186,9 @@ class file_server(Method):
         hdr('Etag', f'"{etag}"')
         hdr('Expires', expires)
         hdr('Last-Modified', last_modified)
-        return Application.get_client_header('HTTP_IF_NONE_MATCH') == etag
+        candidate = Application.get_client_header('If-None-Match' if Application.ASGI else 'HTTP_IF_NONE_MATCH')
+        # Honor the normal cache check before any Range handling.
+        return candidate in (etag, f'"{etag}"', f'W/"{etag}"', '*')
 
     def gdo_execute(self) -> GDT:
         # A public SEO or explicitly allowed file route must not bypass this
@@ -204,5 +230,30 @@ class file_server(Method):
             return self.empty()
         mime_type = Files.mime(file_path)
         Application.header('Content-Type', mime_type or 'application/octet-stream')
-        Application.header('Content-Length', str(path.getsize(file_path)))
+        size = path.getsize(file_path)
+        if mime_type and mime_type.startswith('video/'):
+            Application.header('Accept-Ranges', 'bytes')
+            request = Application.get_request_method()
+            if request == 'HEAD':
+                Application.header('Content-Length', str(size))
+                return GDT_FileOut().path(file_path, length=0)
+            if request == 'GET':
+                prefix = '' if Application.ASGI else 'HTTP_'
+                byte_range = Application.get_client_header(prefix + 'Range')
+                if byte_range is not None:
+                    if_range = Application.get_client_header(prefix + ('If-Range' if Application.ASGI else 'If_Range'))
+                    # Only honor strong ETags here; an If-Range date falls back to 200.
+                    etag = Application.get_header('Etag')
+                    if if_range is None or (etag and etag.startswith('"') and if_range == etag):
+                        selected = video_byte_range(byte_range, size)
+                        if selected is not None:
+                            offset, length = selected
+                            if not length:
+                                Application.header('Content-Range', f'bytes */{size}')
+                                return GDT_RawResponse(b'', mime_type, '416 Range Not Satisfiable')
+                            Application.status('206 Partial Content')
+                            Application.header('Content-Range', f'bytes {offset}-{offset + length - 1}/{size}')
+                            Application.header('Content-Length', str(length))
+                            return GDT_FileOut().path(file_path, offset, length)
+        Application.header('Content-Length', str(size))
         return GDT_FileOut().path(file_path)

@@ -54,6 +54,20 @@ def display_top_malloc(snapshot, f, limit=200, key_type='lineno'):
     print("Total allocated size: %.1f KiB" % (total / 1024), file=f)
 
 
+async def send_file(result: GDT_FileOut, send):
+    await send({
+        'type': 'http.response.start',
+        'status': Application.get_status_code(),
+        'headers': Application.get_headers_asgi(),
+    })
+    try:
+        for chunk in result:
+            await send({'type': 'http.response.body', 'body': chunk, 'more_body': True})
+        await send({'type': 'http.response.body', 'body': b''})
+    finally:
+        result.close()
+
+
 async def app(scope, receive, send):
     try:
         Application.LOOP = asyncio.get_running_loop()
@@ -132,19 +146,11 @@ async def app(scope, receive, send):
                     await send({'type': 'http.response.start', 'status': Application.get_status_code(), 'headers': Application.get_headers_asgi()})
                     await send({'type': 'http.response.body', 'body': body})
                     return
-                await send({
-                    'type': 'http.response.start',
-                    'status': Application.get_status_code(),
-                    'headers': Application.get_headers_asgi(),
-                })
-                length = int(Application.get_header('Content-Length'))
-                for chunk in gdt:
-                    length -= len(chunk)
-                    await send({
-                        'type': 'http.response.body',
-                        'body': chunk,
-                        'more_body': length > 0,
-                    })
+                if isinstance(gdt, GDT_FileOut):
+                    await send_file(gdt, send)
+                    return
+                await send({'type': 'http.response.start', 'status': Application.get_status_code(), 'headers': Application.get_headers_asgi()})
+                await send({'type': 'http.response.body', 'body': b''})
                 return
             elif file := GDO_SeoFile.get_by_url(url):
                 session = GDO_Session.start(False)
@@ -159,19 +165,11 @@ async def app(scope, receive, send):
                     await send({'type': 'http.response.start', 'status': Application.get_status_code(), 'headers': Application.get_headers_asgi()})
                     await send({'type': 'http.response.body', 'body': body})
                     return
-                await send({
-                    'type': 'http.response.start',
-                    'status': Application.get_status_code(),
-                    'headers': Application.get_headers_asgi(),
-                })
-                length = int(Application.get_header('Content-Length'))
-                for chunk in gdt:
-                    length -= len(chunk)
-                    await send({
-                        'type': 'http.response.body',
-                        'body': chunk,
-                        'more_body': length > 0,
-                    })
+                if isinstance(gdt, GDT_FileOut):
+                    await send_file(gdt, send)
+                    return
+                await send({'type': 'http.response.start', 'status': Application.get_status_code(), 'headers': Application.get_headers_asgi()})
+                await send({'type': 'http.response.body', 'body': b''})
                 return
             else:
                 args = ParseArgs()
@@ -240,19 +238,7 @@ async def app(scope, receive, send):
 
                 if type(result) is GDT_FileOut:
                     session.save()
-                    size = int(Application.get_header('Content-Length'))
-                    await send({
-                        'type': 'http.response.start',
-                        'status': Application.get_status_code(),
-                        'headers': Application.get_headers_asgi(),
-                    })
-                    for chunk in result:
-                        size -= len(chunk)
-                        await send({
-                            'type': 'http.response.body',
-                            'body': chunk,
-                            'more_body': size > 0,
-                        })
+                    await send_file(result, send)
                     return
 
                 mode = args.get_mode()

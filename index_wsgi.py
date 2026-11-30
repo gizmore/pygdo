@@ -235,8 +235,7 @@ def pygdo_application(environ, start_response):
             if isinstance(gdt, GDT_FileOut):
                 headers = Application.get_headers()
                 start_response(Application.get_status(), headers)
-                for chunk in gdt:
-                    yield chunk
+                yield from gdt
                 return
             if getattr(method, '_markdown_rendered', False):
                 Application.get_page().init_sidebars()
@@ -260,8 +259,7 @@ def pygdo_application(environ, start_response):
             if isinstance(gdt, GDT_FileOut):
                 headers = Application.get_headers()
                 start_response(Application.get_status(), headers)
-                for chunk in gdt:
-                    yield chunk
+                yield from gdt
                 return
             # A forbidden file must still send its regular error response.
             # Returning without calling ``start_response`` makes mod_wsgi
@@ -344,8 +342,7 @@ def pygdo_application(environ, start_response):
                 session.save()
                 headers = Application.get_headers()
                 start_response(Application.get_status(), headers)
-                for chunk in result:
-                    yield chunk
+                yield from result
                 return
             
             mode = args.get_mode()
