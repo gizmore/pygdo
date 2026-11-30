@@ -15,6 +15,7 @@ __pycache__/
 package-lock.json
 *.pclprof
 *.pid
+*.pid.*
 test.py
 /assets/
 /assets_test/
