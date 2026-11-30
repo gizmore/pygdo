@@ -1,10 +1,36 @@
+from datetime import datetime, timezone
+from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from gdo.base.Application import Application
 from gdo.base.Render import Mode
 from gdo.date.GDT_Date import GDT_Date
+from gdo.date.GDO_Timezone import GDO_Timezone
 from gdo.date.method.time import time
 from gdotest.TestUtil import GDOTestCase
+
+
+class TimezonePreviewTest(TestCase):
+    def test_cet_preview_uses_the_offset_at_the_displayed_instant(self):
+        zone = GDO_Timezone()
+        with (patch.object(zone, 'gdo_val', side_effect={'tz_name': 'CET', 'tz_offset': '7200'}.get),
+              patch.object(GDO_Timezone, 'table') as table,
+              patch('gdo.date.Time.tiso', return_value='%H:%M'),
+              patch('gdo.date.GDO_Timezone.time.time') as now):
+            for month, display in ((11, '05:25'), (7, '06:25')):
+                with self.subTest(month=month):
+                    now.return_value = datetime(2026, month, 30, 4, 25, tzinfo=timezone.utc).timestamp()
+                    self.assertEqual(f'CET({display})', zone.render_name())
+        table.assert_not_called()
+
+    def test_custom_zone_keeps_its_configured_offset(self):
+        zone = GDO_Timezone()
+        with (patch.object(zone, 'gdo_val', side_effect={'tz_name': 'FAMT', 'tz_offset': '31337'}.get),
+              patch.object(GDO_Timezone, 'table') as table,
+              patch('gdo.date.Time.tiso', return_value='%H:%M'),
+              patch('gdo.date.GDO_Timezone.time.time', return_value=1)):
+            self.assertEqual('FAMT(08:42)', zone.render_name())
+        table.assert_not_called()
 
 
 class TimeMethodTest(GDOTestCase):

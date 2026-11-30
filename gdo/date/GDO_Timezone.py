@@ -1,5 +1,7 @@
 import time
-from datetime import timedelta
+from contextlib import suppress
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from gdo.base.GDO import GDO
 from gdo.base.Trans import t
@@ -46,4 +48,7 @@ class GDO_Timezone(GDO):
 
     def render_name(self) -> str:
         from gdo.date.Time import Time
-        return f"{self.gdo_val('tz_name')}({Time.display_timestamp(time.time(), Time.FMT_TIME_ONLY, '---', self.gdo_val('tz_name'))})"
+        name, zone = self.gdo_val('tz_name'), timezone(timedelta(seconds=int(self.gdo_val('tz_offset'))))
+        with suppress(ZoneInfoNotFoundError, ValueError):
+            zone = ZoneInfo(name)
+        return f'{name}({Time.display_datetime(datetime.fromtimestamp(time.time(), zone), Time.FMT_TIME_ONLY)})'
