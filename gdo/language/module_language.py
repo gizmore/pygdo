@@ -1,6 +1,7 @@
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.GDT import GDT
 from gdo.core.GDO_User import GDO_User
+from gdo.language.GDO_I18n import GDO_I18n
 from gdo.language.GDO_Language import GDO_Language
 from gdo.language.GDO_LangText import GDO_LangText
 from gdo.language.GDT_Language import GDT_Language
@@ -14,7 +15,7 @@ class module_language(GDO_Module):
         self._priority = 2
 
     def gdo_classes(self):
-        return [GDO_LangText]
+        return [GDO_LangText, GDO_I18n]
 
     async def gdo_install(self):
         InstallLanguage.now()

@@ -21,9 +21,21 @@ class GDO_GDOTable(GDO):
 
     @classmethod
     def register_table(cls, class_name: type[GDO]):
-        if not cls.table().get_by('gdot_name', class_name.__name__):
+        module_id = class_name.gdo_module().get_id()
+        if row := cls.table().get_by('gdot_name', class_name.__name__):
+            old_id = row.gdo_val('gdot_module')
+            if old_id != module_id:
+                from gdo.base.GDO_Module import GDO_Module
+                modules = GDO_Module.table()
+                old_module = modules.select('module_id').where(f'module_id={modules.quote(old_id)}')
+                if old_module.first().nocache().exec().fetch_val() is not None:
+                    raise GDOException(f"GDO table belongs to another module: {class_name.__name__}")
+                # Reinstallation can assign a new module ID. Keep the table ID
+                # stable for translations and other references to this registry.
+                row.save_val('gdot_module', module_id)
+        else:
             cls.blank({
-                'gdot_module': class_name.gdo_module().get_id(),
+                'gdot_module': module_id,
                 'gdot_name': class_name.__name__,
             }).insert()
 
