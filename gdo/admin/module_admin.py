@@ -7,6 +7,9 @@ from gdo.ui.GDT_Page import GDT_Page
 
 class module_admin(GDO_Module):
 
+    def is_core_module(self) -> bool:
+        return True
+
     def gdo_subscribe_events(self):
         Application.EVENTS.subscribe('user_profile_links', self.on_user_profile_links)
 
