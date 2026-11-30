@@ -14,4 +14,5 @@ Welcome to the PyGDO documentation.
 - [IBDES v0.1](./IBDES.md)
 - [TODO](./TODO.md)
 - [Ideas](./IDEAS.md)
+- [Profiling PyGDO](./10_Profiling_PyGDO.md)
 - [Benchmarks](./99_BENCHMARKS.md)

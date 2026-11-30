@@ -153,7 +153,7 @@ class Message(WithEnv):
             if self._message.startswith(trigger):
                 self._message = self._message[1:]
                 parser = Parser(self._env_mode, self._env_user, self._env_server, self._env_channel, self._env_session)
-                self._method = parser.parse(self._message)
+                self._method = self.parse_method(parser)
                 self._method.env_reply_to(self._env_reply_to)
                 self._method._message = self
                 return await self.run()
@@ -181,6 +181,12 @@ class Message(WithEnv):
         finally:
             Application.mode(previous_mode)
 
+    def parse_method(self, parser):
+        return parser.parse(self._message)
+
+    def response_mode(self):
+        return self._env_server.get_render_mode()
+
     async def run(self):
         result = self._method.execute()
         while asyncio.iscoroutine(result):
@@ -190,8 +196,8 @@ class Message(WithEnv):
         # message. Render once in that final mode: TopBar fields can carry
         # one-shot state, so a second render in ``deliver`` can lose a
         # response such as BlackJack's ``self.msg(...); return self.empty()``.
-        self._result = self.render_response(self._env_server.get_render_mode())
-        self._result_mode = self._env_server.get_render_mode()
+        self._result_mode = self.response_mode()
+        self._result = self.render_response(self._result_mode)
         if not Application.IS_HTTP:
             self._env_session.save()
         await self.deliver()
