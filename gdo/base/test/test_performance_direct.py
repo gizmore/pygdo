@@ -1,3 +1,4 @@
+from asyncio import Runner
 from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
@@ -5,8 +6,9 @@ from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from gdoperformance import direct_request, parse_request, print_history, record, resolve_identity, write_yappi_report
+from gdoperformance import direct_request, parse_request, print_history, profile_run, record, resolve_identity, write_yappi_report
 from gdo.base.Application import Application
+from gdo.base.Cache import Cache
 from gdo.base.ParseArgs import ParseArgs
 from gdo.base.Render import Mode
 from gdo.core.GDO_Session import GDO_Session
@@ -15,6 +17,20 @@ from gdo.core.method.echo import echo
 
 
 class DirectPerformanceTest(IsolatedAsyncioTestCase):
+    def test_cold_run_clears_before_profiling_and_measures_once(self):
+        order = []
+        profiler = MagicMock()
+        profiler.is_running.return_value = False
+        profiler.start.side_effect = lambda: order.append('start')
+        profiler.stop.side_effect = lambda: order.append('stop')
+        events = MagicMock(publish=AsyncMock(side_effect=lambda event: order.append(event)))
+        with (Runner() as runner,
+              patch.object(Cache, 'clear', side_effect=lambda: order.append('clear')),
+              patch.object(Application, 'EVENTS', events, create=True)):
+            row = profile_run(runner, profiler, lambda: order.append('run'), 500, True)
+        self.assertEqual(1, row['count'])
+        self.assertEqual(['clear', 'clear_cache', 'start', 'run', 'stop'], order)
+
     def test_yappi_reports_use_timestamp_and_do_not_overwrite(self):
         stats = MagicMock()
         with TemporaryDirectory() as tmp, patch('gdoperformance.datetime') as clock:

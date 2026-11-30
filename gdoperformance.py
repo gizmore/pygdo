@@ -16,6 +16,7 @@ import time
 from urllib.parse import parse_qs, parse_qsl, unquote
 
 from gdo.base.Application import Application
+from gdo.base.Cache import Cache
 from gdo.base.Exceptions import GDOMethodException
 from gdo.base.Message import Message
 from gdo.base.ParseArgs import ParseArgs
@@ -120,6 +121,25 @@ def measure(run, count):
                 median_ns=statistics.median(samples), min_ns=min(samples), max_ns=max(samples))
 
 
+async def clear_benchmark_cache():
+    Cache.clear()
+    await Application.EVENTS.publish("clear_cache")
+
+
+def profile_run(runner, yappi, run, count, cold_cache):
+    if yappi.is_running():
+        yappi.stop()
+    yappi.clear_stats()
+    yappi.set_clock_type("cpu")
+    if cold_cache:
+        runner.run(clear_benchmark_cache())
+    yappi.start()
+    try:
+        return measure(run, 1 if cold_cache else count)
+    finally:
+        yappi.stop()
+
+
 def performance_directory(logdir):
     directory = logdir / "performance"
     logdir.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -222,6 +242,8 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("protected/config.toml"),
                         help="configuration file (default: protected/config.toml)")
     parser.add_argument("--count", type=int, default=500, help="measured method executions (default: %(default)s)")
+    parser.add_argument("--cc", type=int, choices=(0, 1), default=0,
+                        help="1: clear the configured caches, then measure exactly one execution")
     parser.add_argument("--direct", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("user", help="existing NAME{web}, guest for a fresh guest, or ghost, None, or empty for anonymous")
     parser.add_argument("command")
@@ -275,20 +297,13 @@ def main():
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         run = lambda: runner.run(direct_request(spec, user, server, session))
-        if yappi.is_running():
-            yappi.stop()
-        yappi.clear_stats()
-        yappi.set_clock_type("cpu")
-        yappi.start()
-        try:
-            row = measure(run, args.count)
-        finally:
-            yappi.stop()
+        row = profile_run(runner, yappi, run, args.count, args.cc == 1)
     logged_user = f"{user.get_name()}{{web}}" if identity == "guest" else identity
     stats = yappi.get_func_stats().sort("ttot", "desc")
     report = write_yappi_report(logdir, stats)
     row.update(command=logged_command, parameters_withheld=sensitive, user=logged_user, identity=identity, module=module,
-               module_commit=commit, profile="yappi-cpu-message", config=str(config), yappi_log=report.name)
+               module_commit=commit, profile="yappi-cpu-message-cold" if args.cc else "yappi-cpu-message",
+               config=str(config), yappi_log=report.name)
     history = record(logdir, row)
     print_history(row, history)
 
