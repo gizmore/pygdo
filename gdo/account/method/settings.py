@@ -41,6 +41,10 @@ class settings(MethodForm):
     def get_module(self) -> GDO_Module:
         return self.param_value('module')
 
+    @staticmethod
+    def module_anchor(module_name: str) -> str:
+        return f'settings-{module_name}'
+
     def gdo_create_form(self, form: GDT_Form) -> None:
         module = self.get_module()
         form.text('md_account_settings', (module.render_name(),))
@@ -53,7 +57,8 @@ class settings(MethodForm):
                     form.add_field(gdt2)
                 else:
                     form.add_field(gdt)
-        form.href(href('account', 'all_settings', f'&module={module.get_name}'))
+        form.href(href('account', 'all_settings', f'&module={module.get_name}')
+                  + f'#{self.module_anchor(module.get_name)}')
         form.actions().add_field(GDT_Submit(f'submit_{module.get_name}').calling(self.form_submitted))
 
     def form_submitted(self):

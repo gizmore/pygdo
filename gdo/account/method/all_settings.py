@@ -33,7 +33,9 @@ class all_settings(Method):
         for module in loader._cache.values():
             if self.has_visible_settings(module):
                 method = settings().args_copy(self, True).env_copy(self).input('module', module.get_name)
-                cont.add_field(method)
+                section = GDT_Container().vertical().attr('id', settings.module_anchor(module.get_name))
+                section.attr('style', 'scroll-margin-block-start: 100px')
+                cont.add_field(section.add_field(method))
                 methods.append(method)
         for method in methods:
             await method.execute()
