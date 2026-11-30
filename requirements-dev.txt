@@ -1,3 +1,4 @@
 yappi
 uvicorn
 nest_asyncio
+beautifulsoup4

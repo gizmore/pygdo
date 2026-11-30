@@ -1,5 +1,8 @@
 # Profiling PyGDO
 
+Install the development requirements (`pip install -r requirements-dev.txt`)
+to enable Yappi profiling. Normal Core installations do not require Yappi.
+
 Use a local script to find out **where one operation spends time**, a web worker to examine a running request path, or the test runner to see which functions dominate a test run. Run examples from the repository root using the Python environment in which PyGDO and its requirements are installed.
 
 ## Repeat a PyGDO message as a named user

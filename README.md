@@ -24,6 +24,7 @@ pip3 install -r requirements.txt
 nano protected/config.php
 ./gdo_adm.sh database --mysql -x > sudo mysql  # To create a database
 ./gdo_adm.sh provide dog_website  # or any other modules wanted
+./gdo_requirements.sh  # install the requirements for checked-out modules
 ./gdo_adm.sh install --all
 ./gdo_adm.sh setenv -x
 sudo ./gdo_adm.sh webconfig --apache > /etc/apache2/sites-enabled/099_pygdo.conf
@@ -35,6 +36,5 @@ pygdo echo Hello World!
 
 #### [pygdo license](./LICENSE)
 
-The core is only using MIT licensed modules and is licensed under the proprietary GDOv8 license.
-
-Modules are licensed separately.
+The Core is licensed under PyGDOv8. Modules and third-party dependencies
+carry their own licenses.

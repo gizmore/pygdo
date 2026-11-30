@@ -27,7 +27,6 @@ test.py
 /protected/
 /.htaccess
 /gdo/*
-!/gdo/account/
 !/gdo/admin/
 !/gdo/base/
 !/gdo/core/

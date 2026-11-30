@@ -1,10 +1,14 @@
-import functools
+from __future__ import annotations
 
-from purifier.purifier import HTMLPurifier
+import functools
+from typing import TYPE_CHECKING
 
 from gdo.base.Exceptions import GDOException
 from gdo.base.GDT import GDT
 from gdo.message.editor.HTML2GDT import HTML2GDT
+
+if TYPE_CHECKING:
+    from purifier.purifier import HTMLPurifier
 
 
 class Editor:
@@ -35,6 +39,8 @@ class Editor:
     @classmethod
     @functools.cache
     def get_purifier(cls) -> HTMLPurifier:
+        from purifier.purifier import HTMLPurifier
+
         return HTMLPurifier({
             'div': ['style'],
             'span': ['style'],

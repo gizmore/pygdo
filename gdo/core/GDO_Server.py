@@ -1,8 +1,6 @@
 import asyncio
 from typing import TYPE_CHECKING
 
-from discord import channel
-
 from gdo.core.GDT_Bool import GDT_Bool
 
 if TYPE_CHECKING:

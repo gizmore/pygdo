@@ -63,8 +63,9 @@ class GDO_Module(WithModuleConfig, GDO):
         from gdo.core.module_core import module_core
         return self.get_name in module_core.instance().gdo_dependencies()
 
-    def gdo_licenses(self) -> list[str]:
-        return ['LICENSE']
+    def gdo_licenses(self) -> dict[str, str]:
+        """License name to module-relative path; an empty dict means the PyGDOv8 license."""
+        return {}
 
     async def gdo_install(self):
         pass
