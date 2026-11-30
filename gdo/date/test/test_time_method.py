@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from gdo.base.Application import Application
 from gdo.base.Render import Mode
+from gdo.date.GDT_Date import GDT_Date
 from gdo.date.method.time import time
 from gdotest.TestUtil import GDOTestCase
 
@@ -9,6 +10,9 @@ from gdotest.TestUtil import GDOTestCase
 class TimeMethodTest(GDOTestCase):
     def setUp(self):
         Application.mode(Mode.render_cli)
+
+    def test_date_input_keeps_iso_date_without_a_time(self):
+        self.assertEqual('1980-12-28', GDT_Date('birthday').val('1980-12-28').html_value())
 
     def test_uses_user_timezone_and_reports_timestamp(self):
         method = time()

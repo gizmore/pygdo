@@ -6,6 +6,7 @@ md_date_time = "Show local time, UTC and Unix time; optionally select a user or 
 date_time_result = "%s | %s (UTC%s) | Unix %s"
 date_time_with_utc = "%s | %s (UTC%s) | %s UTC | Unix %s"
 date_timezone_unavailable = "Your timezone is not configured."
+date_birth_year_and_age = "%d, %dy"
 
 ################
 # Date Formats #
