@@ -48,6 +48,13 @@ class TcpSession:
         self.writer.write((text + "\r\n").encode("utf-8", "ignore"))
         await self.writer.drain()
 
+    async def reply_with_trigger(self, trigger: str):
+        # Discovery also works before authentication, when the shared ghost
+        # user is not a routable identity. Reply only on this session's socket.
+        channel = self.channel.get_name()
+        target = channel if channel.startswith('#') else f'#{channel}'
+        await self.send(f'{target} {self.user.render_name()}{{{self.connector._server.render_name()}}}  Dog: {trigger}')
+
     async def run(self):
         try:
             Application.set_current_user(self.user)
@@ -63,6 +70,7 @@ class TcpSession:
                 if line in ("exit", "quit"): break
                 msg = Message(line, Mode.render_cli)
                 msg.env_user(self.user).env_server(self.connector._server).env_channel(self.channel).env_mode(Mode.render_cli).env_session(self.session)
+                msg.trigger_discovery(True, self.reply_with_trigger)
                 try:
                     await msg.execute()
                 except Exception as ex:

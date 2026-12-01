@@ -83,9 +83,11 @@ AI or emitting a Mira `$chat` event for the query. This is separate from
 the `--trigger` hint on routed Mira events. It does not change the IBDES
 wire envelope or grant permission to execute commands.
 
-The current implementation is in the Telegram connector. It uses a native
-reply to the original message and does not answer messages sent anonymously
-or on behalf of a channel. Other connectors do not yet implement the lookup.
+PyGDO handles the lookup in its shared `Message` path; connectors using that
+path can return it through their normal reply route. Telegram instead uses
+a native reply to the original message and does not answer messages sent
+anonymously or on behalf of a channel. The TCP connector writes back on the
+requesting socket, including before login, using its session's active prefix.
 
 
 # TCP Connector example (move to gdo/net somewhere?)

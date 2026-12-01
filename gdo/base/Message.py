@@ -1,8 +1,10 @@
 import asyncio
 
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from gdo.core.GDT_Container import GDT_Container
+from gdo.core.GDT_UserType import GDT_UserType
 
 if TYPE_CHECKING:
     from gdo.core.Connector import Connector
@@ -51,6 +53,8 @@ class Message(WithEnv):
         self._delivered = False
         # Only a trusted connector may set this for its own inbound message.
         self._platform_authenticated = None
+        self._trigger_discovery_allowed = True
+        self._trigger_discovery_reply = None
         self.__class__.CURRENT = self
 
     def get_connector(self) -> 'Connector':
@@ -120,6 +124,30 @@ class Message(WithEnv):
             return self._env_channel.get_trigger()
         return self._env_server.get_trigger()
 
+    def trigger_discovery(self, allowed: bool, reply: Callable[[str], Awaitable[None]] | None = None):
+        """Let connectors mark edits/bots and supply a native reply when available."""
+        self._trigger_discovery_allowed = allowed
+        self._trigger_discovery_reply = reply
+        return self
+
+    @staticmethod
+    def is_trigger_query(text: str) -> bool:
+        return text.strip().casefold() == 'triggers'
+
+    async def _reply_with_trigger(self, sender):
+        if (not self._trigger_discovery_allowed or sender is None or sender.get_user_type() in
+                (GDT_UserType.BOT, GDT_UserType.CHAPPY, GDT_UserType.SYSTEM)):
+            return
+        trigger = self.get_trigger()
+        if self._trigger_discovery_reply is not None:
+            await self._trigger_discovery_reply(trigger)
+            return
+        connector = self.get_connector()
+        dog = connector.gdo_get_dog_user()
+        name = (dog.get_displayname() or dog.get_name()) if dog and not dog.is_system() else 'Dog'
+        self.result(f'{name}: {trigger}').no_sender_prefix()
+        await self.deliver(with_events=False)
+
     async def execute(self):
         from gdo.base.Trans import Trans
         Application.tick()
@@ -131,6 +159,7 @@ class Message(WithEnv):
         Application.mode(self._env_mode)
         try:
             Application.fresh_page()
+            sender = self._env_user
             # A linked connector account must keep receiving replies through
             # its original network identity, while every method sees the
             # account which owns shared settings, score and permissions.
@@ -146,6 +175,9 @@ class Message(WithEnv):
                 # authenticate cached accounts across linked networks.
                 self._env_user = self.effective_message_user(self._env_user)
                 Application.set_current_user(self._env_user)
+            if self.is_trigger_query(self._message):
+                await self._reply_with_trigger(sender)
+                return
             await Application.EVENTS.publish('new_message', self)
             trigger = self._env_server.get_trigger()
             if self._env_channel is not None:
