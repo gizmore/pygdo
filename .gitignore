@@ -24,6 +24,7 @@ test.py
 /files_test/
 /temp/
 /temp_test/
+/_trial_temp/
 /protected/
 /.htaccess
 /gdo/*
