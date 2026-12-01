@@ -65,6 +65,29 @@ The reserved channel name `#-` identifies a user-directed response to whom recei
 
 
 
+## Trigger discovery
+
+`triggers` is a connector-independent lookup for Dog's command prefix. Send
+it as the entire text of a new user message, without a command prefix. The
+lookup ignores letter case and surrounding whitespace. Edits and bot
+messages do not trigger a reply.
+
+A Dog that supports the lookup on the receiving connector replies in the
+same chat as `<bot name>: <trigger>` (for example, `Mira: .`). It reports
+the channel's configured trigger for channel messages and the receiving
+server's configured trigger for private messages. No reply means the
+trigger is unknown.
+
+Dog handles the lookup before normal command dispatch, without calling an
+AI or emitting a Mira `$chat` event for the query. This is separate from
+the `--trigger` hint on routed Mira events. It does not change the IBDES
+wire envelope or grant permission to execute commands.
+
+The current implementation is in the Telegram connector. It uses a native
+reply to the original message and does not answer messages sent anonymously
+or on behalf of a channel. Other connectors do not yet implement the lookup.
+
+
 # TCP Connector example (move to gdo/net somewhere?)
 
 
