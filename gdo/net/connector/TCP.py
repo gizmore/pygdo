@@ -69,6 +69,7 @@ class TcpSession:
                 line = data.decode("utf-8", "ignore").rstrip("\r\n")
                 if line in ("exit", "quit"): break
                 msg = Message(line, Mode.render_cli)
+                msg._tcp_origin = self
                 msg.env_user(self.user).env_server(self.connector._server).env_channel(self.channel).env_mode(Mode.render_cli).env_session(self.session)
                 msg.trigger_discovery(True, self.reply_with_trigger)
                 try:
@@ -78,10 +79,12 @@ class TcpSession:
         finally:
             self.writer.close()
             try:
-                await self.writer.wait_closed()
-            except Exception as ex:
-                Logger.exception(ex, "TCP Connector mainloop")
-            await self.connector.close_session(self)
+                await self.connector.close_session(self)
+            finally:
+                try:
+                    await self.writer.wait_closed()
+                except Exception as ex:
+                    Logger.exception(ex, "TCP writer shutdown")
 
 
 class TCP(Connector):
@@ -89,6 +92,10 @@ class TCP(Connector):
     _sessions: dict[int,TcpSession]
 
     _socket: Any
+
+    def __init__(self):
+        super().__init__()
+        self._presence_lock = asyncio.Lock()
 
     def render_user_connect_help(self) -> str:
         from gdo.net.module_net import module_net
@@ -118,6 +125,12 @@ class TCP(Connector):
 
     async def authenticate_session(self, session: TcpSession, user: GDO_User) -> bool:
         """Turn an anonymous TCP connection into an authenticated user session."""
+        async with self._presence_lock:
+            if self._sessions.get(id(session)) is not session:
+                return False
+            return await self._authenticate_locked(session, user)
+
+    async def _authenticate_locked(self, session, user):
         old_user = session.user
         old_uid = old_user.get_id()
         user_uid = user.get_id()
@@ -155,6 +168,10 @@ class TCP(Connector):
 
     async def close_session(self, session: TcpSession):
         """Remove only the disconnected client, never the shared TCP listener."""
+        async with self._presence_lock:
+            await self._close_locked(session)
+
+    async def _close_locked(self, session):
         if self._sessions.get(id(session)) is not session:
             return
         del self._sessions[id(session)]
@@ -162,9 +179,16 @@ class TCP(Connector):
         if not user.is_ghost() and user.get_name() in self._server._users:
             await self._server.on_user_quit(user)
 
+    def _auth_origin(self, msg):
+        origin = getattr(msg, '_tcp_origin', None)
+        method = getattr(msg, '_method', None)
+        if origin is not None and origin.connector is self and method and method.gdo_trigger() == 'tcpauth':
+            return origin
+        return None
+
     async def send_to_user(self, msg: Message, with_events: bool=True, notice: bool=False):
         uid = msg._env_user.get_id()
-        if session := self.session_for_user(msg._env_user):
+        if session := self._auth_origin(msg) or self.session_for_user(msg._env_user):
             await session.send(f"#- {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}")
         else:
             Logger.error(f"Cannot deliver TCP message to offline user {uid}")
@@ -172,8 +196,11 @@ class TCP(Connector):
     async def send_to_channel(self, msg: Message, with_events: bool=True):
         channel = msg._env_channel
         chan_name = "#" + channel.get_name() if not channel.get_name().startswith("#") else channel.get_name()
-        user = self._server.get_user_by_name(channel.get_name())
-        if user and (session := self.session_for_user(user)):
+        session = self._auth_origin(msg)
+        if session is None:
+            user = self._server.get_user_by_name(channel.get_name())
+            session = self.session_for_user(user) if user else None
+        if session is not None:
             await session.send(f"{chan_name} {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}")
         else:
             Logger.error(f"Cannot deliver TCP channel message to {channel.get_name()}")
