@@ -2,8 +2,10 @@ import asyncio
 from typing import Any
 
 from gdo.base.Application import Application
+from gdo.base.Exceptions import GDOError
 from gdo.base.Logger import Logger
 from gdo.base.Message import Message
+from gdo.base.Parser import Parser
 from gdo.base.Render import Mode
 from gdo.core.Connector import Connector
 from gdo.core.GDO_Session import GDO_Session
@@ -51,9 +53,24 @@ class TcpSession:
     async def reply_with_trigger(self, trigger: str):
         # Discovery also works before authentication, when the shared ghost
         # user is not a routable identity. Reply only on this session's socket.
+        await self.reply_on_socket(f'Dog: {trigger}')
+
+    async def reply_on_socket(self, text: str):
         channel = self.channel.get_name()
         target = channel if channel.startswith('#') else f'#{channel}'
-        await self.send(f'{target} {self.user.render_name()}{{{self.connector._server.render_name()}}}  Dog: {trigger}')
+        await self.send(f'{target} {self.user.render_name()}{{{self.connector._server.render_name()}}}  {text}')
+
+    def is_login_command(self, command: str) -> bool:
+        # Inspect the CLI grammar without looking up or constructing any method.
+        if command.partition(' ')[0].lower() != 'tcpauth':
+            return False
+        parser = Parser(Mode.render_cli, self.user, self.connector._server, self.channel, self.session)
+        if len(parser.split_commands(command)) != 1:
+            return False
+        try:
+            return all(isinstance(token, str) for token in parser.tokenize(command))
+        except GDOError:
+            return False
 
     async def run(self):
         try:
@@ -62,12 +79,22 @@ class TcpSession:
             while True:
                 data = await self.reader.readline()
                 if not data: break
+                line = data.decode("utf-8", "ignore").rstrip("\r\n")
+                if line in ("exit", "quit"): break
+                if self.user.is_ghost():
+                    trigger = self.channel.get_trigger()
+                    if Message.is_trigger_query(line):
+                        await self.reply_with_trigger(trigger)
+                        continue
+                    if not line.startswith(trigger):
+                        continue
+                    if not self.is_login_command(line[len(trigger):]):
+                        await self.reply_on_socket('Authentication required')
+                        continue
                 Application.tick()
                 Application.fresh_page()
                 Application.mode(Mode.render_cli)
                 Application.set_current_user(self.user)
-                line = data.decode("utf-8", "ignore").rstrip("\r\n")
-                if line in ("exit", "quit"): break
                 msg = Message(line, Mode.render_cli)
                 msg._tcp_origin = self
                 msg.env_user(self.user).env_server(self.connector._server).env_channel(self.channel).env_mode(Mode.render_cli).env_session(self.session)
