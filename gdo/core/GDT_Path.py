@@ -1,3 +1,5 @@
+from os.path import expanduser
+
 from gdo.base.Application import Application
 from gdo.base.Util import Files, html, dump
 from gdo.base.util.href import href
@@ -42,8 +44,7 @@ class GDT_Path(GDT_String):
             return False
         if val is None:
             return True
-        # value = Application.file_path(val.lstrip('/'))
-        value = val if val.startswith('/') else Application.file_path(val.lstrip('/'))
+        value = Application.file_path(expanduser(val))
         if self._path_existing:
             if not Files.exists(value):
                 return self.error('err_path_not_exists', (html(value),))
