@@ -1,0 +1,5 @@
+module_table = "Tabellen"
+info_search = "Hier kannst du die gesamte Tabelle durchsuchen."
+search = "Suchen"
+btn_clear_table_filters = "Filter und Suche zurücksetzen"
+page_no_of = "Seite %d von %d"
