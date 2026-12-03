@@ -5,6 +5,7 @@ from gdo.core.GDO_User import GDO_User
 from gdo.date.Time import Time
 from gdo.mail.GDO_Mail import GDO_Mail
 from gdo.mail.GDT_Email import GDT_Email
+from gdo.mail.GDT_MailAudience import GDT_MailAudience, MAIL_AUDIENCE, NO_ONE, allows_mail
 from gdo.ui.GDT_Link import GDT_Link
 from gdo.base.GDO import GDO
 
@@ -19,6 +20,7 @@ class module_mail(GDO_Module):
     def gdo_friendencies(self) -> list:
         return [
             'gpg',
+            'friends',
         ]
 
     def gdo_subscribe_events(self):
@@ -26,8 +28,11 @@ class module_mail(GDO_Module):
 
     def on_user_profile_links(self, user: GDO_User, links):
         viewer = GDO_User.current()
-        if viewer.is_user():
+        if allows_mail(user.get_effective_user(), viewer):
             links.add_field(GDT_Link().href(self.href('send', f'&to={user.get_id()}')).icon('edit').text('link_mail_send'))
+
+    def gdo_user_settings(self) -> list[GDT]:
+        return [GDT_MailAudience(MAIL_AUDIENCE).not_null().initial(NO_ONE)]
 
     def gdo_user_config(self) -> list[GDT]:
         from gdo.date.GDT_DateTime import GDT_DateTime

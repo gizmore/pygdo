@@ -1,0 +1,7 @@
+mail_inbound_audience = "Wer darf mir über PyGDO eine E-Mail senden?"
+mail_audience_none = "Niemand"
+mail_audience_anyone = "Alle"
+mail_audience_guests = "Gäste (ohne Anmeldung als Mitglied)"
+mail_audience_members = "Angemeldete Mitglieder"
+mail_audience_friends = "Bestätigte Freunde"
+err_mail_unavailable = "Dieser Nutzer kann über dieses Formular keine E-Mail empfangen."

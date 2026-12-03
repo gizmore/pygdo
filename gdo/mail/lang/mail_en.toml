@@ -9,6 +9,13 @@ err_mail_unchanged = "This is already your confirmed email address."
 mt_mail_send = "Send Email"
 md_mail_send = "Send an Email to a single user."
 msg_mail_send = "Mail has been sent."
+mail_inbound_audience = "Who may send me email through PyGDO?"
+mail_audience_none = "No one"
+mail_audience_anyone = "Anyone"
+mail_audience_guests = "Guests (anyone who is not signed in as a member)"
+mail_audience_members = "Signed-in members"
+mail_audience_friends = "Confirmed friends"
+err_mail_unavailable = "This user cannot receive email through this form."
 
 ###########
 # Change #
