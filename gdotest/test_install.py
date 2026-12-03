@@ -5,6 +5,7 @@ import unittest
 from gdo.core import module_core
 from gdo.base.Application import Application
 from gdo.base.Exceptions import GDODBException
+from gdo.base.GDO_GDOTable import GDO_GDOTable
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.ModuleLoader import ModuleLoader
 from gdo.core.GDO_User import GDO_User
@@ -53,11 +54,21 @@ class InstallTestCase(GDOTestCase):
         modules = loader.load_modules_fs()
         loader.init_modules()
         self.assertGreater(len(modules), 5, 'Some modules can be loaded')
-        result = subprocess.run(["python3", Application.file_path("gdoadm.py"), "-u", "install", "Core"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        command = ["python3", Application.file_path("gdoadm.py"), "-u", "install", "--strict", "Core"]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         mc_one = GDO_Module.table().count_where()
-        result = subprocess.run(["python3", Application.file_path("gdoadm.py"), "-u", "install", "Core"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        registry = GDO_GDOTable.table()
+        language = GDO_Module.table().get_by_name('language')
+        before = registry.select().where("gdot_name='GDO_Language'").first().nocache().exec().fetch_object()
+        self.assertEqual(before.gdo_val('gdot_module'), language.get_id())
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         mc_two = GDO_Module.table().count_where()
         self.assertEqual(mc_one, mc_two, "Test if no more modules are installed on a second run")
+        after = registry.select().where("gdot_name='GDO_Language'").first().nocache().exec().fetch_object()
+        self.assertEqual(after.get_id(), before.get_id())
+        self.assertEqual(after.gdo_val('gdot_module'), language.get_id())
 
     async def test_04_loading_of_modules(self):
         loader = ModuleLoader.instance()

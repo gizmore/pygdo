@@ -22,10 +22,24 @@ class Installer:
 
         if verbose:
             gdo_print(f"Installing {len(modules)} module entries.")
+        tables_by_module = []
         for module in modules:
-            installed = await cls.install_module(module, verbose)
-            if strict and not installed and module.is_installable():
+            tables = cls._install_module_schema(module, verbose)
+            if tables is not None:
+                tables_by_module.append((module, tables))
+            elif strict and module.is_installable():
                 raise RuntimeError(f'Installation failed for module {module.get_name}')
+
+        # A bootstrap module may create a table owned by a later module.
+        # Register only after the owner has received its database ID.
+        for module, tables in tables_by_module:
+            try:
+                for table in tables:
+                    cls.install_gdo_table(table)
+            except Exception as ex:
+                Logger.exception(ex)
+                if strict:
+                    raise RuntimeError(f'Table registration failed for module {module.get_name}') from ex
 
         if verbose:
             gdo_print("Re-Loading installed modules.")
@@ -87,10 +101,10 @@ class Installer:
         return sorted(deps, key=lambda m: m._priority)
 
     @classmethod
-    async def install_module(cls, module: GDO_Module, verbose: bool = False) -> bool:
+    def _install_module_schema(cls, module: GDO_Module, verbose: bool = False) -> list[type[GDO]] | None:
         try:
             if not module.is_installable():
-                return False
+                return None
             if verbose:
                 print(f"Installing module {Render.bold(module.get_name)}")
             classes = module.gdo_classes()
@@ -102,12 +116,10 @@ class Installer:
                 cls.install_gdo_fk(classname)
             module = cls.install_module_entry(module)
             ModuleLoader.instance().on_module_installed(module)
-            for classname in classes:
-                cls.install_gdo_table(classname)
-            return True
+            return classes
         except Exception as ex:
             Logger.exception(ex)
-            return False
+            return None
 
     @classmethod
     def install_module_entry(cls, module: GDO_Module):
@@ -139,7 +151,7 @@ class Installer:
         return Application.db().create_table(table)
 
     @classmethod
-    def install_gdo_table(cls, class_name: str):
+    def install_gdo_table(cls, class_name: type[GDO]):
         GDO_GDOTable.register_table(class_name)
 
     @classmethod

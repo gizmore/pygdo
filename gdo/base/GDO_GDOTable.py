@@ -22,6 +22,8 @@ class GDO_GDOTable(GDO):
     @classmethod
     def register_table(cls, class_name: type[GDO]):
         module_id = class_name.gdo_module().get_id()
+        if not module_id or module_id == '0':
+            raise GDOException(f"GDO table owner is not installed: {class_name.__name__}")
         if row := cls.table().get_by('gdot_name', class_name.__name__):
             old_id = row.gdo_val('gdot_module')
             if old_id != module_id:
