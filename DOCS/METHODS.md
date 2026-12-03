@@ -37,6 +37,14 @@ started by Dog cannot be controlled by calling a method on a new Bash process's
 local video module instance. The REPL itself does not require Dog; only work
 that depends on Dog's state does.
 
+For the local authenticated Bash owner, `$conf core owner_repl_allmighty 1`
+enables direct REPL prompts to the existing Mira Codex pane. Reopen the REPL
+after changing the setting. The default is off (`0`). Plain text is submitted
+without an IBDES event or Ctrl+C; replies appear in Codex. Dog commands still
+take their normal route. The REPL and Codex share the editor in this mode, so
+avoid typing there at the same time. Other Dog events can still interrupt
+Codex if Mira's `agent_ctrlc` setting is on.
+
 Use a public method and a separate internal IPC handler when the actual work
 must run in Dog. The existing `shoutbox.shout` / `shoutbox.ipc_shout` pair is
 a concrete example:

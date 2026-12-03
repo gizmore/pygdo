@@ -93,6 +93,7 @@ class module_core(GDO_Module):
             GDT_Bool('send_403_mails').initial('1'),
             GDT_Bool('send_404_mails').initial('1'),
             GDT_Bool('allow_gdo_assets').initial('0'),
+            GDT_Bool('owner_repl_allmighty').not_null().initial('0'),
             GDT_Enum('ipc_dog_mode').choices({
                 'redis': 'Redis queue',
                 'signal': 'Unix signal',

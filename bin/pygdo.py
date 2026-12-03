@@ -102,7 +102,19 @@ def prepare_repl_response(message, result):
     message.result(message.render_response(Mode.render_cli), Mode.render_cli)
 
 
-async def process_line(line: str) -> None:
+def owner_repl_uses_allmighty(origin):
+    from gdo.core.module_core import module_core
+    if not sys.stdin.isatty() or not module_core.instance().get_config_value('owner_repl_allmighty'):
+        return False
+    if origin.get_name() != pwd.getpwuid(os.geteuid()).pw_name:
+        return False
+    if not origin.is_authenticated() or origin.is_system():
+        return False
+    owner = origin.get_effective_user()
+    return not owner.is_system() and owner.has_permission('owner')
+
+
+async def process_line(line: str, *, from_repl: bool = False) -> None:
     from gdo.base.Exceptions import GDOParamError, GDOModuleException, GDOError
     from gdo.base.Application import Application
     from gdo.base.Render import Render, Mode
@@ -113,6 +125,14 @@ async def process_line(line: str) -> None:
         server = Bash.get_server()
         user = await CLI.get_current_user()
         trigger = server.get_trigger()
+        if from_repl and line.strip() and not line.startswith(trigger) and owner_repl_uses_allmighty(user):
+            try:
+                from gdo.mira.util import send_repl_prompt
+                await asyncio.to_thread(send_repl_prompt, line)
+            except Exception:
+                # Fail closed: never re-route an owner prompt through chat.
+                print("Allmighty: could not submit to Mira's Codex.")
+            return
         parser = await get_parser()
         message = Message(line, Mode.render_cli)
         message.env_server(server).env_user(user, True)
@@ -198,7 +218,7 @@ async def repl():
                 if input_line:
                     if input_line.lower() == "exit":
                         break
-                    await process_line(input_line)
+                    await process_line(input_line, from_repl=True)
             except (GDOModuleException, GDOError) as ex:
                 print(str(ex))
             except (KeyboardInterrupt, EOFError, CancelledError):
