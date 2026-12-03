@@ -68,6 +68,10 @@ class Connector:
     def gdo_has_channels(self) -> bool:
         return False
 
+    def gdo_is_quick_connector(self) -> bool:
+        """Whether owner messages may request a quick agent response."""
+        return False
+
     def gdo_needs_authentication(self) -> bool:
         """
         Overwrite this if a connector needs explicit authentication. For example Web or IRC. Bash and Telegram is treated as authenticated already.

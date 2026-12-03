@@ -33,6 +33,9 @@ class Bash(Connector):
     def gdo_needs_authentication(self) -> bool:
         return False
 
+    def gdo_is_quick_connector(self) -> bool:
+        return True
+
     async def gdo_send_to_channel(self, msg: Message):
         await self.gdo_send_to_user(msg)
 
