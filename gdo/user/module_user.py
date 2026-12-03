@@ -7,6 +7,7 @@ from gdo.base.Cache import Cache
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.GDT import GDT
 from gdo.base.Logger import Logger
+from gdo.base.ModuleLoader import ModuleLoader
 from gdo.core.GDO_User import GDO_User
 from gdo.core.GDT_Bool import GDT_Bool
 from gdo.core.GDT_Secret import GDT_Secret
@@ -19,6 +20,7 @@ from gdo.date.Time import Time
 from gdo.ui.GDT_Link import GDT_Link
 from gdo.ui.GDT_Page import GDT_Page
 from gdo.user.GDT_Gender import GDT_Gender
+from gdo.user.GDT_ACL import ACL_SETTING, GDT_ACL, PRIVATE
 from gdo.user.GDT_Level import GDT_Level
 from gdo.user.GDT_ProfileLink import GDT_ProfileLink
 
@@ -57,10 +59,17 @@ class module_user(GDO_Module):
         Cache.remove('users_with_permission')
 
     def gdo_user_settings(self) -> list[GDT]:
+        acl_type = GDT_ACL
+        loader = ModuleLoader.instance()
+        friends = loader and loader.get_module('friends')
+        if friends and friends.is_enabled():
+            from gdo.friends.GDT_FriendsACL import GDT_FriendsACL
+            acl_type = GDT_FriendsACL
         return [
             GDT_Gender('gender'),
             GDT_Text('about_me').icon('quote'),
             GDT_Link('connect_account').href(self.href('connect')).text('link_connect_account'),
+            acl_type(ACL_SETTING).not_null().initial(PRIVATE),
         ]
 
     def gdo_user_config(self) -> list[GDT]:
