@@ -3,6 +3,7 @@ from gdo.base.Util import html
 from gdo.core.GDT_Select import GDT_Select
 
 
+# Compatibility for older Diary checkouts; User no longer registers this setting.
 ACL_SETTING = 'user_default_acl'
 PRIVATE = '0'
 PUBLIC = '1'

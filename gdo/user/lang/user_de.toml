@@ -1,3 +1,2 @@
-user_default_acl = "Standard-Sichtbarkeit (gilt auch für bestehende Tagebucheinträge)"
 acl_private = "Nur ich"
 acl_public = "Öffentlich"
