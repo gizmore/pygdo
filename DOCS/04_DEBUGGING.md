@@ -25,12 +25,13 @@ directory, not to the REPL. The arrow points to the recipient:
 ```text
 libera << user
 user << libera
-libera << wire PING args=<redacted>
-wire << libera PONG args=<redacted>
+libera << wire PING
+wire << libera PONG
 ```
 
 Ordinary output lines indicate local handoff, not remote delivery. `wire` tracks
 IRC protocol traffic separately; don't count a handoff and a wire write as two
-sends. Selected bypasses and failures include an event or status. The log does not include message bodies,
-recipients, transcripts, or credentials. IRC can include allowlisted protocol
-metadata, such as parameter counts, with other protocol arguments redacted.
+sends. Selected bypasses and failures include an event or status. The log does
+not include message bodies, recipients, transcripts, credentials, or IRC arguments.
+Dog queues lines and writes batches off the event loop, normally every 100 ms.
+The queue is bounded; a later successful batch reports any dropped lines.

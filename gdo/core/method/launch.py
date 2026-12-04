@@ -93,6 +93,8 @@ class launch(Method):
         Logger.debug("Launching DOG Bot")
         sleep_ms = self.sleep_ms()
         Application.EVENTS.add_timer_async(Time.ONE_HOUR * 787, self.ping_db, 3_999_999_999)
+        flow_stop = asyncio.Event()
+        flow_task = asyncio.create_task(Logger.flow_worker(flow_stop), name='dog-flow-log')
         try:
             type(self).SERVERS = GDO_Server.table().all('serv_enabled')
             while Application.RUNNING:
@@ -112,7 +114,11 @@ class launch(Method):
             die().input('message', 'CTRL-C got pressed!').gdo_execute
             time.sleep(1)
         finally:
-            Files.remove(self.lock_path())
+            flow_stop.set()
+            try:
+                await flow_task
+            finally:
+                Files.remove(self.lock_path())
 
     def handle_sigusr1(self, event: str, args: any):
         self._signaled = True

@@ -28,6 +28,8 @@ class ConnectorFlowTest(unittest.IsolatedAsyncioTestCase):
         directory = self.enterContext(TemporaryDirectory())
         self.directory = Path(directory)
         self.enterContext(patch.object(Logger, '_base', directory + '/'))
+        self.enterContext(patch.object(Logger, '_flow_lines', []))
+        self.enterContext(patch.object(Logger, '_flow_dropped', 0))
 
     def flow_log(self):
         return ''.join(path.read_text(encoding='utf8') for path in self.directory.glob('*_dog-flow.log'))
@@ -39,6 +41,8 @@ class ConnectorFlowTest(unittest.IsolatedAsyncioTestCase):
             await self.connector.send_to_user(msg, with_events=False)
             await self.connector.send_to_channel(msg, with_events=False)
         self.assertEqual('', self.output.getvalue())
+        self.assertEqual('', self.flow_log())
+        await Logger.flush_flow()
         self.assertEqual(['user << some_server', 'channel << some_server'], self.flow_log().splitlines())
 
     async def test_failure_and_cancellation_keep_original_exception(self):
@@ -53,6 +57,7 @@ class ConnectorFlowTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await self.connector.send_to_user(msg, with_events=False)
         self.assertEqual('', self.output.getvalue())
+        await Logger.flush_flow()
         self.assertEqual(['user << some_server ConnectionError failed', 'user << some_server cancelled'],
                          self.flow_log().splitlines())
 
@@ -63,13 +68,15 @@ class ConnectorFlowTest(unittest.IsolatedAsyncioTestCase):
         message._tcp_origin = object()
 
         async def execute():
-            self.assertEqual('some_server << session\n', self.flow_log())
+            self.assertEqual(['some_server << session'], Logger._flow_lines)
 
         with (redirect_stdout(self.output), patch.object(Application, 'tick'),
               patch('gdo.base.Trans.Trans.message_context', return_value=nullcontext()),
               patch.object(message, '_execute_in_context', side_effect=execute)):
             await message.execute()
         self.assertEqual('', self.output.getvalue())
+        await Logger.flush_flow()
+        self.assertEqual('some_server << session\n', self.flow_log())
 
     async def test_regular_non_dog_use_is_quiet(self):
         message = Message('', Mode.render_txt).result('PRIVATE_REPLY')
@@ -77,4 +84,22 @@ class ConnectorFlowTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(Application, 'IS_DOG', False), redirect_stdout(self.output):
             await self.connector.send_to_user(message, with_events=False)
         self.assertEqual('', self.output.getvalue())
+        await Logger.flush_flow()
         self.assertEqual('', self.flow_log())
+
+    async def test_shutdown_flushes_queue_and_reports_overflow(self):
+        with patch.object(Logger, '_flow_limit', 2):
+            for text in ('first', 'second', 'overflow'):
+                Logger.flow(text)
+        stop = asyncio.Event()
+        stop.set()
+        await Logger.flow_worker(stop)
+        self.assertEqual('first\nsecond\nflow: 1 lines dropped\n', self.flow_log())
+
+    async def test_failed_disk_batch_is_reported_without_raising(self):
+        Logger.flow('first')
+        with patch.object(Logger, '_write_flow_batch', side_effect=OSError('unavailable')):
+            await Logger.flush_flow()
+        Logger.flow('second')
+        await Logger.flush_flow()
+        self.assertEqual('second\nflow: 1 lines dropped\n', self.flow_log())

@@ -1,7 +1,9 @@
+import asyncio
 import sys
 import datetime
 import re
 from contextvars import ContextVar
+from threading import Lock
 
 import aiofiles
 from rich.console import Console
@@ -20,6 +22,10 @@ class Logger:
     LINES_WRITTEN = 0 #PYPP#DELETE#
 
     _base: str | None = None
+    _flow_lock = Lock()
+    _flow_lines = []
+    _flow_dropped = 0
+    _flow_limit = 8192
     # Log attribution belongs to the current request/connector task.  A global
     # user leaks identity across concurrently handled connector messages.
     USER: ContextVar = ContextVar('logger_user', default=None)
@@ -98,11 +104,46 @@ class Logger:
 
     @classmethod
     def flow(cls, content: str):
-        """Append one compact line to the dedicated daily Dog flow log."""
-        if cls._base:
-            day = datetime.datetime.now().strftime('%Y-%m-%d')
-            with open(f'{cls._base}{day}_dog-flow.log', 'a', encoding='utf8') as out:
-                out.write(content + '\n')
+        """Queue one metadata line without waiting for disk."""
+        if not cls._base:
+            return
+        with cls._flow_lock:
+            if len(cls._flow_lines) < cls._flow_limit:
+                cls._flow_lines.append(content)
+            else:
+                cls._flow_dropped += 1
+
+    @classmethod
+    async def flow_worker(cls, stop: asyncio.Event):
+        while not stop.is_set():
+            await asyncio.sleep(.1)
+            if not stop.is_set():
+                await cls.flush_flow()
+        await cls.flush_flow()
+
+    @classmethod
+    async def flush_flow(cls):
+        with cls._flow_lock:
+            if not cls._flow_lines and not cls._flow_dropped:
+                return
+            lines, cls._flow_lines = cls._flow_lines, []
+            dropped, cls._flow_dropped = cls._flow_dropped, 0
+        try:
+            await asyncio.to_thread(cls._write_flow_batch, cls._base, lines, dropped)
+        except (OSError, ValueError):
+            with cls._flow_lock:
+                cls._flow_dropped += len(lines) + dropped
+
+    @staticmethod
+    def _write_flow_batch(base, lines, dropped):
+        if not base:
+            return
+        day = datetime.datetime.now().strftime('%Y-%m-%d')
+        batch = '\n'.join(lines) + '\n' if lines else ''
+        if dropped:
+            batch += f'flow: {dropped} lines dropped\n'
+        with open(f'{base}{day}_dog-flow.log', 'a', encoding='utf8') as out:
+            out.write(batch)
 
     @classmethod
     def write(cls, path: str, content: str, user_log: bool = True):

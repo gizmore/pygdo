@@ -2,35 +2,32 @@
 
 import asyncio
 import re
-from threading import Lock
 
 from gdo.base.Application import Application
 from gdo.base.Logger import Logger
 
 
-_output_lock = Lock()
+_unsafe_label = re.compile(r'[^A-Za-z0-9_.-]')
 
 
 def _label(value):
     if not isinstance(value, str):
         return 'unknown'
-    return re.sub(r'[^A-Za-z0-9_.-]', '_', value[:48]) or 'unknown'
+    return _unsafe_label.sub('_', value[:48]) or 'unknown'
 
 
 def record(server, direction, event, status, *, layer='message', scope=None,
            connector=None, error=None, redacted_fields=''):
     """Log fixed event labels, never a message, recipient, or exception text.
 
-    Only transport adapters may supply `redacted_fields`, after reducing
-    protocol parameters to allowed metadata. Do not pass raw frames here.
+    Ignore the legacy `redacted_fields` argument. Only protocol names and
+    status labels are needed; raw frames must never reach this sink.
     """
     if not Application.IS_DOG:
         return
     name = getattr(server, 'get_name', lambda: None)()
     endpoint = _label(name or connector)
-    peer = _label({'direct': 'user', 'channel': 'channel', 'session': 'session'}.get(scope, 'user'))
-    if layer == 'wire':
-        peer = 'wire'
+    peer = 'wire' if layer == 'wire' else scope if scope in ('channel', 'session') else 'user'
     if direction == 'in':
         fields = [f'{endpoint} << {peer}']
     elif direction == 'out':
@@ -39,18 +36,11 @@ def record(server, direction, event, status, *, layer='message', scope=None,
         fields = [endpoint]
     if event != 'message':
         fields.append(_label(event))
-    if redacted_fields:
-        fields.append(redacted_fields)
     if error is not None:
         fields.append(_label(type(error).__name__))
     if status not in ('received', 'handoff', 'written'):
         fields.append(_label(status))
-    try:
-        with _output_lock:
-            Logger.flow(' '.join(fields))
-    except (OSError, ValueError):
-        # A broken log sink must not interrupt a connector.
-        pass
+    Logger.flow(' '.join(fields))
 
 
 async def outbound(server, scope, send, *args, status='handoff', event='message', layer='message'):
