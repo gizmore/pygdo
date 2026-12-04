@@ -443,46 +443,26 @@ class App:
 
     async def migrate(self):
         parser = argparse.ArgumentParser(
-            description='Provide and install modules before migrating their database tables.')
+            description='Migrate database tables of already installed modules.')
         parser.add_argument('--all', '-a', action='store_true')
         parser.add_argument('module', nargs='?')
         args = parser.parse_args(sys.argv[2:])
-        if args.all:
-            loader = ModuleLoader.instance()
-            loader.load_modules_db()
-            names = list(loader.load_modules_fs('*', True))
-            if not names:
-                print('No installed modules found!', file=sys.stderr)
-                raise SystemExit(1)
-            selected = ','.join(names)
-        elif args.module:
-            if any(char in args.module for char in '*?['):
-                loader = ModuleLoader.instance()
-                loader.load_modules_db()
-                names = list(loader.load_modules_fs(args.module, True))
-                if not names:
-                    print('No installed modules match the pattern!', file=sys.stderr)
-                    raise SystemExit(1)
-                selected = ','.join(names)
-            else:
-                selected = args.module
-        else:
+        selected = '*' if args.all else args.module
+        if not selected:
             parser.print_help()
             return
-        # Provision without its optional implicit install, then install once.
-        # Use separate processes so each stage loads the latest module state.
-        subprocess.run(['./gdo_adm.sh', 'provide', '--yes', '--no-install', selected], check=True)
-        subprocess.run(['./gdo_adm.sh', 'install', '--reinstall', '--strict', selected], check=True)
+
         loader = ModuleLoader.instance()
         loader.load_modules_db(True)
         modules = loader.load_modules_fs(selected, True)
         if not modules:
             print('No installed modules found to migrate!', file=sys.stderr)
             raise SystemExit(1)
-        modules = list(modules.values())
-        # modules = Installer.modules_with_deps(modules)
-        loader.init_modules(False, True)
-        Installer.migrate_modules(modules)
+        # Load declarations and settings without running runtime or install
+        # hooks, which may depend on the very columns being migrated.
+        loader.load_module_vars()
+        loader.init_user_settings()
+        Installer.migrate_modules(list(modules.values()))
         print("All done!")
 
     async def update(self):

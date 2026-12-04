@@ -24,11 +24,10 @@ which is the only one that holds the defined GDT columns for a GDO.
 ## Code-driven schema migration
 
 GDO and GDT declarations are the schema source of truth. After changing a
-model's columns, use `./gdo_adm.sh migrate <module>`. This first provides the
-module and its dependencies, then reinstalls them (including install hooks),
-and finally migrates the selected module's tables. Provisioning may clone
-repositories and run requirement/post-install scripts. To reconcile all
-currently installed modules, use:
+model's columns, use `./gdo_adm.sh migrate <module>` with the updated code
+and an already installed module. Migration does not provide or reinstall
+modules, nor does it run install hooks. Use `provide` and `install`
+separately for a new module. To reconcile all enabled, installed modules, use:
 
 ```sh
 ./gdo_adm.sh migrate --all

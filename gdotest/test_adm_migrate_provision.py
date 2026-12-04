@@ -1,51 +1,56 @@
-import subprocess
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from gdoadm import App
 from gdo.install.Installer import Installer
 
 
 class MigrateProvisionTest(unittest.IsolatedAsyncioTestCase):
-    async def test_provides_then_installs_then_migrates(self):
+    async def test_migrates_installed_modules_without_providing_or_installing(self):
         loader = MagicMock()
         module = object()
         loader.load_modules_fs.return_value = {'mira': module}
-        events = []
         with patch('sys.argv', ['gdoadm.py', 'migrate', 'mira']), \
                 patch('gdoadm.ModuleLoader.instance', return_value=loader), \
-                patch('gdoadm.subprocess.run', side_effect=lambda cmd, **kw: events.append(cmd)), \
-                patch('gdoadm.Installer.migrate_modules', side_effect=lambda modules: events.append(modules)):
+                patch('gdoadm.subprocess.run') as run, \
+                patch('gdoadm.Installer.migrate_modules') as migrate:
             await App().migrate()
-        self.assertEqual([
-            ['./gdo_adm.sh', 'provide', '--yes', '--no-install', 'mira'],
-            ['./gdo_adm.sh', 'install', '--reinstall', '--strict', 'mira'],
-            [module],
-        ], events)
+        loader.load_modules_db.assert_called_once_with(True)
+        loader.load_modules_fs.assert_called_once_with('mira', True)
+        loader.load_module_vars.assert_called_once_with()
+        loader.init_user_settings.assert_called_once_with()
+        loader.init_modules.assert_not_called()
+        migrate.assert_called_once_with([module])
+        run.assert_not_called()
 
-    async def test_failed_provide_stops_install_and_migration(self):
+    async def test_missing_installed_module_is_not_installed_implicitly(self):
+        loader = MagicMock()
+        loader.load_modules_fs.return_value = {}
         with patch('sys.argv', ['gdoadm.py', 'migrate', 'mira']), \
-                patch('gdoadm.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'provide')) as run, \
+                patch('gdoadm.ModuleLoader.instance', return_value=loader), \
+                patch('gdoadm.subprocess.run') as run, \
                 patch('gdoadm.Installer.migrate_modules') as migrate:
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaises(SystemExit) as error:
                 await App().migrate()
-        self.assertEqual(1, run.call_count)
+        self.assertEqual(1, error.exception.code)
+        run.assert_not_called()
         migrate.assert_not_called()
 
-    async def test_strict_install_failure_stops_before_migration(self):
+    async def test_migration_errors_are_not_suppressed(self):
+        loader = MagicMock()
+        loader.load_modules_fs.return_value = {'mira': object()}
         with patch('sys.argv', ['gdoadm.py', 'migrate', 'mira']), \
-                patch('gdoadm.subprocess.run', side_effect=[None, subprocess.CalledProcessError(1, 'install')]), \
-                patch('gdoadm.Installer.migrate_modules') as migrate:
-            with self.assertRaises(subprocess.CalledProcessError):
+                patch('gdoadm.ModuleLoader.instance', return_value=loader), \
+                patch('gdoadm.Installer.migrate_modules', side_effect=RuntimeError('migration failed')):
+            with self.assertRaisesRegex(RuntimeError, 'migration failed'):
                 await App().migrate()
-        migrate.assert_not_called()
 
     async def test_strict_install_reports_module_failure(self):
         module = MagicMock()
         module.is_installable.return_value = True
         module.get_name = 'mira'
         with patch.object(Installer, 'modules_with_deps', return_value=[module]), \
-                patch.object(Installer, 'install_module', new_callable=AsyncMock, return_value=False):
+                patch.object(Installer, '_install_module_schema', return_value=None):
             with self.assertRaisesRegex(RuntimeError, 'Installation failed for module mira'):
                 await Installer.install_modules([module], strict=True)
 
@@ -58,8 +63,8 @@ class MigrateProvisionTest(unittest.IsolatedAsyncioTestCase):
                 patch('gdoadm.subprocess.run') as run, \
                 patch('gdoadm.Installer.migrate_modules') as migrate:
             await App().migrate()
-        self.assertEqual(['./gdo_adm.sh', 'provide', '--yes', '--no-install', 'mira,chat'], run.call_args_list[0].args[0])
-        self.assertEqual(['./gdo_adm.sh', 'install', '--reinstall', '--strict', 'mira,chat'], run.call_args_list[1].args[0])
+        loader.load_modules_fs.assert_called_once_with('*', True)
+        run.assert_not_called()
         migrate.assert_called_once_with(list(modules.values()))
 
     async def test_provide_no_install_does_not_install_existing_module(self):
