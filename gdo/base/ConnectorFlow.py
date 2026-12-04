@@ -2,10 +2,10 @@
 
 import asyncio
 import re
-from datetime import datetime, timezone
 from threading import Lock
 
 from gdo.base.Application import Application
+from gdo.base.Logger import Logger
 
 
 _output_lock = Lock()
@@ -27,21 +27,27 @@ def record(server, direction, event, status, *, layer='message', scope=None,
     if not Application.IS_DOG:
         return
     name = getattr(server, 'get_name', lambda: None)()
-    if connector is None:
-        connector = getattr(server, 'get_connector_name', lambda: None)()
-    timestamp = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
-    fields = [f'{timestamp} DOG_FLOW', f'connector={_label(connector)}', f'server={_label(name)}',
-              f'layer={_label(layer)}', f'dir={_label(direction)}', f'event={_label(event)}']
-    if scope:
-        fields.append(f'scope={_label(scope)}')
+    endpoint = _label(name or connector)
+    peer = _label({'direct': 'user', 'channel': 'channel', 'session': 'session'}.get(scope, 'user'))
+    if layer == 'wire':
+        peer = 'wire'
+    if direction == 'in':
+        fields = [f'{endpoint} << {peer}']
+    elif direction == 'out':
+        fields = [f'{peer} << {endpoint}']
+    else:
+        fields = [endpoint]
+    if event != 'message':
+        fields.append(_label(event))
     if redacted_fields:
         fields.append(redacted_fields)
     if error is not None:
-        fields.append(f'error={_label(type(error).__name__)}')
-    fields.append(f'status={_label(status)}')
+        fields.append(_label(type(error).__name__))
+    if status not in ('received', 'handoff', 'written'):
+        fields.append(_label(status))
     try:
         with _output_lock:
-            print(' '.join(fields), flush=True)
+            Logger.flow(' '.join(fields))
     except (OSError, ValueError):
         # A broken log sink must not interrupt a connector.
         pass

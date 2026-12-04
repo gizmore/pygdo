@@ -19,18 +19,18 @@ GDO_User.select().debug()
 
 ## Dog connector flow
 
-In Dog's live log, filter for `DOG_FLOW`. Each line identifies the connector,
-server, layer, direction, event, and status. For example:
+Dog writes connector flow to `YYYY-MM-DD_dog-flow.log` in the configured log
+directory, not to the REPL. The arrow points to the recipient:
 
 ```text
-… DOG_FLOW connector=irc server=libera layer=message dir=in event=message scope=channel status=received
-… DOG_FLOW connector=irc server=libera layer=message dir=out event=message scope=channel status=handoff
+libera << user
+user << libera
+libera << wire PING args=<redacted>
+wire << libera PONG args=<redacted>
 ```
 
-`message` tracks dispatch and common sends. `handoff` means the connector's send
-call returned, not that anyone received the message. `wire` tracks IRC protocol
-traffic separately; don't count a handoff and a wire write as two sends.
-`adapter` covers selected paths outside ordinary messages, such as a TCP
-handshake or SIP transcript event. The log does not include message bodies,
+Ordinary output lines indicate local handoff, not remote delivery. `wire` tracks
+IRC protocol traffic separately; don't count a handoff and a wire write as two
+sends. Selected bypasses and failures include an event or status. The log does not include message bodies,
 recipients, transcripts, or credentials. IRC can include allowlisted protocol
 metadata, such as parameter counts, with other protocol arguments redacted.

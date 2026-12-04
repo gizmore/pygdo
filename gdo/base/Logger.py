@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class Logger:
     LINES_WRITTEN = 0 #PYPP#DELETE#
 
-    _base: str
+    _base: str | None = None
     # Log attribution belongs to the current request/connector task.  A global
     # user leaks identity across concurrently handled connector messages.
     USER: ContextVar = ContextVar('logger_user', default=None)
@@ -95,6 +95,14 @@ class Logger:
             report_exception(ex)
         except Exception as mail_error:
             sys.stderr.write(f'Error-mail setup failed ({type(mail_error).__name__}).\n')
+
+    @classmethod
+    def flow(cls, content: str):
+        """Append one compact line to the dedicated daily Dog flow log."""
+        if cls._base:
+            day = datetime.datetime.now().strftime('%Y-%m-%d')
+            with open(f'{cls._base}{day}_dog-flow.log', 'a', encoding='utf8') as out:
+                out.write(content + '\n')
 
     @classmethod
     def write(cls, path: str, content: str, user_log: bool = True):
