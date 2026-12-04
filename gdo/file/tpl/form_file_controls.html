@@ -1,0 +1,19 @@
+<div class="gdo-file-controls">
+    <span class="gdo-file-status" id="gdo-file-input-<%=html(field.get_name())%>" aria-live="polite"></span>
+    <div id="gdo-file-preview-<%=html(field.get_name())%>"></div>
+    <% for gdo_file in field.get_value() or []: %>
+        <div class="gdo-file-preview">
+            <% if field._preview and gdo_file.is_image(): %>
+                <img src="<%=html(field.href_preview(gdo_file))%>" alt="">
+            <% : %>
+            <span><%=html(gdo_file.get_name())%></span>
+            <% if field.is_writable() and not field.is_disabled() and not field._no_delete: %>
+                <% suffix = '.file.delete' if gdo_file.is_persisted() else '.sess.delete' %>
+                <button type="submit" class="gdo-file-remove<%=button_class%>"
+                        name="<%=html(field.get_name() + suffix)%>" value="1"
+                        data-confirm="<%=html(t('confirm_delete'))%>"
+                        onclick="return confirm(this.dataset.confirm)"><%=t('file_remove')%></button>
+            <% : %>
+        </div>
+    <% : %>
+</div>

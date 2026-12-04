@@ -1,6 +1,23 @@
-.gdo-file-preview img {
-    width: 128px;
-    height: 128px;
-    border: 1px solid black;
+.gdo-file-status:not(:empty) {
+    display: block;
+    margin-top: .25rem;
 }
 
+.gdo-file-controls div.gdo-file-preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.gdo-file-controls img {
+    max-width: 8rem;
+    max-height: 8rem;
+    object-fit: contain;
+    border-radius: .25rem;
+}
+
+.gdo-file-controls span {
+    overflow-wrap: anywhere;
+}

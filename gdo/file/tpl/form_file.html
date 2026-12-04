@@ -1,0 +1,12 @@
+<div class="gdt-form-field gdt-file-field">
+    <label for="<%=html(field.get_name())%>">
+        <%=field.render_icon(Mode.render_html)%>
+        <%=field.render_label(Mode.render_html)%>
+        <% if field.is_not_null(): %><span aria-hidden="true">*</span><% : %>
+    </label>
+    <% include('file', 'form_file_input.html', {'field': field, 'input_class': ''}) %>
+    <% if field.has_error(): %>
+        <div class="form-field-error"><%=field.render_error()%></div>
+    <% : %>
+    <% include('file', 'form_file_controls.html', {'field': field, 'button_class': ''}) %>
+</div>

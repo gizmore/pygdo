@@ -222,7 +222,7 @@ class GDT_File(GDT_Object):
         return '' if self._no_capture else ' capture=capture'
 
     def render_form(self) -> str:
-        return GDT_Template().template('file', 'test.html', {'field': self}).render()
+        return GDT_Template().template('file', 'form_file.html', {'field': self}).render()
 
     def display_var(cls, val: str) -> str:
         if val and (file := GDO_File.table().get_by_aid(val)):
