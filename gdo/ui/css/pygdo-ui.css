@@ -6,6 +6,23 @@
     flex-direction: column;
 }
 
+/* A compact label or count; themes can override the badge colors. */
+.gdt-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.6em;
+    padding: .3em .55em;
+    border-radius: 999px;
+    background: var(--gdt-badge-bg, #465b72);
+    color: var(--gdt-badge-color, #fff);
+    font-size: .75em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 /* Keep adjacent action buttons visually distinct in horizontal menus. */
 .gdt-menu.gdt-row > .gdt-button,
 .gdt-menu.gdt-row > .gdt-submit {
