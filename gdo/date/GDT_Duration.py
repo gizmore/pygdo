@@ -70,7 +70,9 @@ class GDT_Duration(GDT_String):
     def validate(self, val: str|None) -> bool:
         if not super().validate(val):
             return False
-        value = self.get_value()
+        if val is None:
+            return True
+        value = self.to_value(val)
         if value < self._min:
             return self.error('err_int_min', (self._min,))
         if self._max is not None and value > self._max:

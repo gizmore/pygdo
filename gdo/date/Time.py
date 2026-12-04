@@ -312,11 +312,14 @@ class Time:
         factor_keys = list(factors.keys())
         seconds = seconds or 0
         if with_millis:
-            for unit in factor_keys[:2]:  # 'us' and 'ms'
-                remainder = seconds * factors[unit]
-                remainder, value = divmod(remainder, 1000)
+            # Round once at microsecond precision, then split the same value
+            # into units. Rounding seconds separately double-counts fractions.
+            millis, micros = divmod(round(seconds * 1_000_000), 1000)
+            remainder, millis = divmod(millis, 1000)
+            for value, unit in zip((micros, millis), factor_keys[:2]):
                 if value >= 1: values.append((value, unit))
-        remainder = round(seconds)
+        else:
+            remainder = round(seconds)
         for unit in factor_keys[2:]:  # 's' and above
             remainder, value = divmod(remainder, factors[unit])
             if value: values.append((value, unit))
