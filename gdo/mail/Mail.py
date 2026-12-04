@@ -42,7 +42,7 @@ class Mail:
 
     @classmethod
     def is_debug(cls):
-        return Application.config('mail.debug', '1') != '0'
+        return str(Application.config('mail.debug', '0')) != '0'
 
     def __init__(self):
         self._lazy = False
@@ -98,13 +98,16 @@ class Mail:
         self._attachments.append((path, name or path.name))
         return self
 
-    def send_to_user(self, user: GDO_User) -> bool:
+    def send_to_user(self, user: GDO_User, *, allow_debug: bool = True) -> bool:
         self.recipient(user.get_mail(), user.get_displayname())
-        return self.send()
+        return self.send(allow_debug=allow_debug)
 
-    def send(self) -> bool:
+    def send(self, *, allow_debug: bool = True) -> bool:
+        debug = self.is_debug()
+        if debug and not allow_debug:
+            return False
         self.SENT += 1
-        if self.is_debug():
+        if debug:
             self.print_mail_to_screen()
             self.log_mail()
             return True

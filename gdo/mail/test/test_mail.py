@@ -31,6 +31,20 @@ class MailAttachmentTest(GDOTestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_mail_debug_defaults_to_off(self):
+        with patch.object(Application, 'config', side_effect=lambda key, default=None: default):
+            self.assertFalse(Mail.is_debug())
+
+    def test_sensitive_mail_never_enters_debug_output(self):
+        with patch.object(Mail, 'is_debug', return_value=True), \
+                patch.object(self.mail, 'print_mail_to_screen') as screen, \
+                patch.object(self.mail, 'log_mail') as log, \
+                patch.object(self.mail, 'really_send_mail') as smtp:
+            self.assertFalse(self.mail.send(allow_debug=False))
+            screen.assert_not_called()
+            log.assert_not_called()
+            smtp.assert_not_called()
+
     def test_attachment_is_included_in_mime_message(self):
         self.mail.attachment(self.file)
 

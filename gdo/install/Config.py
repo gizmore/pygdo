@@ -80,7 +80,7 @@ class Config:
             GDT_Section().title_raw('Log'),
             cls.data_int('log.request', 1, '0/1').min(0).max(1),
             GDT_Section().title_raw('Mail'),
-            cls.data_int('mail.debug', 1).min(0).max(1),
+            cls.data_int('mail.debug', 0, 'Show and log debug mail instead of sending it. Keep off in production.').min(0).max(1),
             cls.data_str('mail.host', 'localhost'),
             cls.data_int('mail.tls', 1).min(0).max(1),
             cls.data_int('mail.port', 587),
