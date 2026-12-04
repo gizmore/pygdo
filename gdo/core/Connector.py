@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from gdo.core.GDO_Server import GDO_Server
 
 from gdo.base.Application import Application
+from gdo.base.ConnectorFlow import outbound, record
 from gdo.base.Logger import Logger
 from gdo.base.Message import Message
 
@@ -185,7 +186,7 @@ class Connector:
 
     async def send_to_channel(self, msg: Message, with_events: bool=True):
         self.render_outgoing(msg)
-        await self.gdo_send_to_channel(msg)
+        await self._send_message_flow('channel', self.gdo_send_to_channel, msg)
         msg._env_user = self.gdo_get_dog_user()
         if with_events:
             await Application.EVENTS.publish('msg_sent', msg)
@@ -193,10 +194,16 @@ class Connector:
     async def send_to_user(self, msg: Message, with_events: bool=True, notice: bool=False):
         self.render_outgoing(msg)
         msg._env_target_user = msg._env_user
-        await self.gdo_send_to_user(msg, notice)
+        await self._send_message_flow('direct', self.gdo_send_to_user, msg, notice)
         msg._env_user = self.gdo_get_dog_user()
         if with_events:
             await Application.EVENTS.publish('msg_sent', msg)
+
+    def message_flow(self, direction, scope, status, *, event='message', error=None, layer='message'):
+        record(self._server, direction, event, status, scope=scope, error=error, layer=layer)
+
+    async def _send_message_flow(self, scope, send, *args, status='handoff', event='message', layer='message'):
+        return await outbound(self._server, scope, send, *args, status=status, event=event, layer=layer)
 
     def is_user_online(self, user: GDO_User) -> bool:
         return user.get_name() in self._server._users

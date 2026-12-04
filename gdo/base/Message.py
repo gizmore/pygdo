@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from gdo.core.GDO_User import GDO_User
 
 from gdo.base.Application import Application
+from gdo.base.ConnectorFlow import record
 from gdo.base.Exceptions import GDOParamError, GDOModuleException
 from gdo.base.GDT import GDT
 from gdo.base.Logger import Logger
@@ -154,6 +155,10 @@ class Message(WithEnv):
 
     async def execute(self):
         from gdo.base.Trans import Trans
+        server = self._env_server
+        scope = ('session' if getattr(self, '_tcp_origin', None) is not None
+                 else 'channel' if self._env_channel is not None else 'direct')
+        record(server, 'in', 'message', 'received', scope=scope)
         Application.tick()
         with Trans.message_context(self._env_server, self._env_channel):
             return await self._execute_in_context()

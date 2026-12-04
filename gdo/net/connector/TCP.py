@@ -2,6 +2,7 @@ import asyncio
 from typing import Any
 
 from gdo.base.Application import Application
+from gdo.base.ConnectorFlow import outbound, record
 from gdo.base.Exceptions import GDOError
 from gdo.base.Logger import Logger
 from gdo.base.Message import Message
@@ -58,7 +59,10 @@ class TcpSession:
     async def reply_on_socket(self, text: str):
         channel = self.channel.get_name()
         target = channel if channel.startswith('#') else f'#{channel}'
-        await self.send(f'{target} {self.user.render_name()}{{{self.connector._server.render_name()}}}  {text}')
+        await outbound(
+            self.connector._server, 'session', self.send,
+            f'{target} {self.user.render_name()}{{{self.connector._server.render_name()}}}  {text}',
+            status='written', event='control_reply', layer='adapter')
 
     def is_login_command(self, command: str) -> bool:
         # Inspect the CLI grammar without looking up or constructing any method.
@@ -73,22 +77,29 @@ class TcpSession:
             return False
 
     async def run(self):
+        server = self.connector._server
         try:
             Application.set_current_user(self.user)
-            await self.send("HELO")
+            await outbound(server, 'session', self.send, 'HELO',
+                           status='written', event='hello', layer='adapter')
             while True:
                 data = await self.reader.readline()
                 if not data: break
                 line = data.decode("utf-8", "ignore").rstrip("\r\n")
-                if line in ("exit", "quit"): break
+                if line in ("exit", "quit"):
+                    record(server, 'in', 'close', 'accepted', scope='session', layer='adapter')
+                    break
                 if self.user.is_ghost():
                     trigger = self.channel.get_trigger()
                     if Message.is_trigger_query(line):
+                        record(server, 'in', 'trigger_query', 'accepted', scope='session', layer='adapter')
                         await self.reply_with_trigger(trigger)
                         continue
                     if not line.startswith(trigger):
+                        record(server, 'in', 'unauthenticated_input', 'ignored', scope='session', layer='adapter')
                         continue
                     if not self.is_login_command(line[len(trigger):]):
+                        record(server, 'in', 'unauthenticated_input', 'rejected', scope='session', layer='adapter')
                         await self.reply_on_socket('Authentication required')
                         continue
                 Application.tick()
@@ -217,11 +228,13 @@ class TCP(Connector):
         return None
 
     async def send_to_user(self, msg: Message, with_events: bool=True, notice: bool=False):
-        uid = msg._env_user.get_id()
         if session := self._auth_origin(msg) or self.session_for_user(msg._env_user):
-            await session.send(f"#- {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}")
+            await self._send_message_flow(
+                'session', session.send,
+                f"#- {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}",
+                status='written')
         else:
-            Logger.error(f"Cannot deliver TCP message to offline user {uid}")
+            self.message_flow('out', 'session', 'unavailable')
 
     async def send_to_channel(self, msg: Message, with_events: bool=True):
         channel = msg._env_channel
@@ -231,6 +244,9 @@ class TCP(Connector):
             user = self._server.get_user_by_name(channel.get_name())
             session = self.session_for_user(user) if user else None
         if session is not None:
-            await session.send(f"{chan_name} {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}")
+            await self._send_message_flow(
+                'session', session.send,
+                f"{chan_name} {msg._env_user.render_name()}{{{self._server.render_name()}}}  {msg._result}",
+                status='written')
         else:
-            Logger.error(f"Cannot deliver TCP channel message to {channel.get_name()}")
+            self.message_flow('out', 'session', 'unavailable')
