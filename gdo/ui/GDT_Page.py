@@ -117,14 +117,18 @@ class GDT_Page(GDT):
         return f'<script>\n{css}\n</script>' if css else ''
 
     @classmethod
-    @functools.cache
     def render_js(cls) -> str:
-        return "\n".join([f'<script src="{url}"></script>' for url in cls._js])
+        return cls._render_assets(tuple(cls._js), '<script src="{}"></script>')
 
     @classmethod
-    @functools.cache
     def render_css(cls) -> str:
-        return "\n".join([f'<link rel="stylesheet" href="{url}">' for url in cls._css])
+        return cls._render_assets(tuple(cls._css), '<link rel="stylesheet" href="{}">')
+
+    @staticmethod
+    @functools.lru_cache(maxsize=8)
+    def _render_assets(assets: tuple[str, ...], markup: str) -> str:
+        # Key on the actual asset list, including its order and versions.
+        return '\n'.join(markup.format(url) for url in dict.fromkeys(assets))
 
     def render_json(self):
         json = {

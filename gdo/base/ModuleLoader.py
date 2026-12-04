@@ -189,12 +189,10 @@ class ModuleLoader:
                 module.init()
 
     def reload_modules(self):
-        self.init_modules(True, True)
         for module in self._cache.values():
-            if not module.is_enabled():
-                continue
-            module._inited = False
-            module.init()
+            if module.is_enabled():
+                module._inited = False
+        self.init_modules(True, True)
 
     def load_module_vars(self):
         result = GDO_ModuleVal.table().select('module_name, mv_key, mv_val').join_object('mv_module').all().exec(False).iter(ResultType.ROW)

@@ -229,7 +229,9 @@ class GDO_Module(WithModuleConfig, GDO):
 
     def add_css(self, filename: str):
         path = f"{self.www_path(filename)}?v={self.av_cache_key()}"
-        self.gdt_page()._css.append(path)
+        assets = self.gdt_page()._css
+        if path not in assets:
+            assets.append(path)
         return self
 
     def add_bower_css(self, filename: str):
@@ -241,7 +243,9 @@ class GDO_Module(WithModuleConfig, GDO):
 
     def add_js(self, filename: str):
         path = f"{self.www_path(filename)}?v={self.av_cache_key()}"
-        self.gdt_page()._js.append(path)
+        assets = self.gdt_page()._js
+        if path not in assets:
+            assets.append(path)
         return self
 
     def add_bower_js(self, filename: str):
