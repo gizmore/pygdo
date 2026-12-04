@@ -32,7 +32,7 @@ class FileFormTest(unittest.TestCase):
             return field.render_form()
 
     def test_bootstrap_field_matches_text_input_and_keeps_upload_hooks(self):
-        field = GDT_File('document').not_null().images()
+        field = GDT_File('document').not_null().images().maxlen(256_000_000)
         with patch.object(field, 'get_value', return_value=[]):
             rendered = self.render(field, bootstrap=True, error=True)
         self.assertIn('for="document" class="form-label"', rendered)
@@ -40,8 +40,11 @@ class FileFormTest(unittest.TestCase):
         self.assertIn('type="file" id="document" name="document"', rendered)
         self.assertIn('gdo-flow-file form-control is-invalid', rendered)
         self.assertIn('aria-required="true"', rendered)
+        self.assertIn('data-max-upload-bytes="256000000"', rendered)
         self.assertIn('capture=capture', rendered)
         self.assertIn('id="gdo-file-input-document"', rendered)
+        self.assertIn('id="gdo-file-progress-document" hidden', rendered)
+        self.assertIn('<progress value="0" max="100"', rendered)
         self.assertIn('id="gdo-file-preview-document"', rendered)
         self.assertIn('class="invalid-feedback">File is invalid', rendered)
 

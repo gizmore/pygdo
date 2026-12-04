@@ -11,6 +11,7 @@ err_upload_min_size = "The file does not have the min size of %s."
 err_upload_max_size = "The file does exceed the max size of %s."
 confirm_delete = "Really delete this?"
 file_remove = "Remove file"
+file_upload_progress = "Upload progress"
 
 ###########
 # Preview #

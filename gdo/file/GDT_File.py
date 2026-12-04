@@ -8,6 +8,7 @@ from gdo.core.GDO_File import GDO_File
 from gdo.core.GDT_Object import GDT_Object
 from gdo.core.GDT_String import GDT_String
 from gdo.core.GDT_Template import GDT_Template
+from gdo.file.ChunkUpload import ChunkError, staged_directory, upload_chunk
 from gdo.file.GDT_MimeType import GDT_MimeType
 from gdo.form.GDT_Form import GDT_Form
 
@@ -112,8 +113,8 @@ class GDT_File(GDT_Object):
         files = self.get_persisted_files()
         if not Application.has_session():
             return files
-        dir = self.get_temp_dir()
-        if not Files.is_dir(dir):
+        dir = staged_directory(self.get_temp_dir())
+        if not Files.is_file(dir + '0'):
             return files
         if file := GDO_File.from_dir(dir):
             return [file] + files
@@ -134,6 +135,8 @@ class GDT_File(GDT_Object):
             for file_data in files_data:
                 dir = self.get_temp_dir()
                 Files.create_dir(dir)
+                # The native upload supersedes any previous staged selection.
+                Files.delete_dir(dir + '.flow')
                 path = dir + "0"
                 Files.put_contents(path, file_data[2])
                 Files.put_contents(dir + "mime", Files.mime(path))
@@ -249,12 +252,19 @@ class GDT_File(GDT_Object):
     ##########
     # Upload #
     ##########
-    def flow_upload(self):
-        """Store one asynchronous Flow.js upload in the current session.
-
-        The final form submission performs validation and persists the file.
-        This request only needs to make the uploaded file available to that
-        later validation step.
-        """
-        self.gdo_file_upload(self._method)
+    def flow_upload(self, chunk=None):
+        """Stage a file; normal form submission still validates and saves it."""
+        files = self._method.get_files(self.get_name())
+        if not Application.has_session() or len(files) != 1:
+            Application.status('400 Bad Request')
+            return GDT_String('result').val('error')
+        if chunk is None:
+            self.gdo_file_upload(self._method)
+        else:
+            try:
+                _, name, data = files[0]
+                upload_chunk(self.get_temp_dir(), *chunk, name, data, self._max_len)
+            except ChunkError as error:
+                Application.status(error.status)
+                return GDT_String('result').val('error')
         return GDT_String('result').val('success')

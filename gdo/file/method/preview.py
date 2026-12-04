@@ -25,7 +25,7 @@ class preview(MethodFile):
     def gdo_execute(self) -> GDT:
         file = self.get_file()
         token = self.param_val('token')
-        if token != file.gdo_hash():
+        if not file or token != file.gdo_hash():
             return self.err('err_token')
 
         Application.header('Cache-Control', 'private, no-store')

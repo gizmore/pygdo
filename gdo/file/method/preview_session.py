@@ -4,6 +4,7 @@ from gdo.base.Util import Files
 from gdo.core.GDO_File import GDO_File
 from gdo.core.GDT_String import GDT_String
 from gdo.core.GDT_Token import GDT_Token
+from gdo.file.ChunkUpload import staged_directory
 from gdo.file.method.preview import preview
 
 
@@ -24,7 +25,7 @@ class preview_session(preview):
         return Application.temp_path(f"{files_dir}{self.get_path()}/{sessid}/")
 
     def get_file(self) -> GDO_File:
-        dir = self.get_temp_dir()
-        if not Files.is_dir(dir):
+        dir = staged_directory(self.get_temp_dir())
+        if not Files.is_file(dir + '0'):
             return None
         return GDO_File.from_dir(dir)

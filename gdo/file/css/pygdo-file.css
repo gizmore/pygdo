@@ -3,6 +3,56 @@
     margin-top: .25rem;
 }
 
+.gdo-file-progress:not([hidden]) {
+    --gdo-progress-fill: var(--bs-primary, #2666b3);
+    --gdo-progress-track: var(--bs-secondary-bg, #dce3eb);
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin-top: .35rem;
+}
+
+.gdo-file-progress[data-state="complete"] {
+    --gdo-progress-fill: var(--bs-success, #16804d);
+}
+
+.gdo-file-progress[data-state="failed"] {
+    --gdo-progress-fill: var(--bs-danger, #ba353b);
+}
+
+.gdo-file-progress progress {
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: .625rem;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    accent-color: var(--gdo-progress-fill);
+    background: var(--gdo-progress-track);
+}
+
+.gdo-file-progress progress::-webkit-progress-bar {
+    background: var(--gdo-progress-track);
+}
+
+.gdo-file-progress progress::-webkit-progress-value {
+    border-radius: inherit;
+    background: var(--gdo-progress-fill);
+}
+
+.gdo-file-progress progress::-moz-progress-bar {
+    border-radius: inherit;
+    background: var(--gdo-progress-fill);
+}
+
+.gdo-file-progress span {
+    min-width: 4ch;
+    text-align: end;
+    font-size: .875em;
+    font-variant-numeric: tabular-nums;
+}
+
 .gdo-file-controls div.gdo-file-preview {
     display: flex;
     align-items: center;

@@ -3,5 +3,6 @@
        aria-describedby="gdo-file-input-<%=html(field.get_name())%>"
        <%=' aria-required="true"' if field.is_not_null() else ''%>
        <%=' aria-invalid="true"' if field.has_error() else ''%>
+       <%=f' data-max-upload-bytes="{int(field._max_len)}"' if field._max_len else ''%>
        <%=field.html_capture() if field._image_file else ''%>
        <%=' disabled' if field.is_disabled() or not field.is_writable() else ''%>>

@@ -1,5 +1,9 @@
 <div class="gdo-file-controls">
     <span class="gdo-file-status" id="gdo-file-input-<%=html(field.get_name())%>" aria-live="polite"></span>
+    <div class="gdo-file-progress" id="gdo-file-progress-<%=html(field.get_name())%>" hidden>
+        <progress value="0" max="100" aria-label="<%=html(t('file_upload_progress'))%>"></progress>
+        <span aria-hidden="true">0%</span>
+    </div>
     <div id="gdo-file-preview-<%=html(field.get_name())%>"></div>
     <% for gdo_file in field.get_value() or []: %>
         <div class="gdo-file-preview">

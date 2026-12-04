@@ -56,9 +56,8 @@ class MethodForm(Method):
         form = self.get_form()
 
         ### Flow upload
-        if key := self._raw_args.args.get('flowField'):
-            key = key[0] if isinstance(key, list) else key
-            return form.get_field(key).flow_upload()
+        if self._raw_args.args.get('flowField'):
+            return self.upload_form_file(form)
 
         for gdt in self.parameters().values():
             gdt.gdo_file_upload(self)
@@ -77,6 +76,33 @@ class MethodForm(Method):
                 return self.form_invalid()
 
         return self.render_page()
+
+    def upload_form_file(self, form: GDT_Form) -> GDT:
+        from gdo.file.GDT_File import GDT_File
+
+        def argument(name):
+            value = self._raw_args.get_val(name)
+            if isinstance(value, list):
+                return value[0] if len(value) == 1 else ''
+            return value if isinstance(value, str) else ''
+
+        field = form.get_field(argument('flowField'))
+        if (not Application.IS_HTTP or Application.get_request_method() != 'POST'
+                or not isinstance(field, GDT_File) or field._display_only
+                or not field.is_writable() or field.is_disabled()):
+            Application.status('400 Bad Request')
+            return self.err('err_form')
+
+        if 'flowUpload' not in self._raw_args.args:
+            return field.flow_upload()
+
+        csrf = form.get_field('csrf')
+        if isinstance(csrf, GDT_CSRF) and self._env_user.is_authenticated():
+            # Uploads reuse the form's token without consuming it on each chunk.
+            if argument('flowCSRF') not in csrf.get_storage(self._env_user):
+                Application.status('403 Forbidden')
+                return self.err('err_csrf')
+        return field.flow_upload(tuple(argument(name) for name in ('flowUpload', 'flowOffset', 'flowTotal')))
 
     def render_page(self) -> GDT:
         return self.get_form()
