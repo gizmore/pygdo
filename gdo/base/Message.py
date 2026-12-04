@@ -52,7 +52,7 @@ class Message(WithEnv):
         self._gdt_result = None
         self._delivered = False
         # Only a trusted connector may set this for its own inbound message.
-        self._platform_authenticated = None
+        self._origin_authenticated = None
         self._trigger_discovery_allowed = True
         self._trigger_discovery_reply = None
         self.__class__.CURRENT = self
@@ -75,16 +75,20 @@ class Message(WithEnv):
 
     def effective_message_user(self, origin):
         user = origin.get_effective_user()
-        if self._platform_authenticated is not None:
+        if self._origin_authenticated is not None:
             user = copy(user)
-            user._authenticated = self._platform_authenticated
+            user._authenticated = self._origin_authenticated
         return user
+
+    def origin_authentication(self, authenticated: bool):
+        """Use the connector-verified login state only for this message."""
+        self._origin_authenticated = authenticated is True
+        return self
 
     def platform_identity(self, sender_id, trusted=True):
         """Scope a verified platform sender's authentication to this message."""
-        self._platform_authenticated = bool(trusted and isinstance(sender_id, int)
-                                            and not isinstance(sender_id, bool) and sender_id > 0)
-        return self
+        return self.origin_authentication(bool(trusted and isinstance(sender_id, int)
+                                               and not isinstance(sender_id, bool) and sender_id > 0))
 
     def result(self, result: str, mode: Mode = Mode.render_txt):
         self._result = result
@@ -171,7 +175,7 @@ class Message(WithEnv):
                 if self._env_user.get_setting_value('is_ignored'):
                     return
                 self._env_reply_to = self._env_user
-                # Keep platform authentication local to this message; never
+                # Keep connector authentication local to this message; never
                 # authenticate cached accounts across linked networks.
                 self._env_user = self.effective_message_user(self._env_user)
                 Application.set_current_user(self._env_user)

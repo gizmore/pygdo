@@ -13,7 +13,7 @@ class MessagePlatformAuthTest(unittest.TestCase):
             with self.subTest(sender_id=sender_id, trusted=trusted):
                 message = Message('hello', Mode.render_txt)
                 self.assertIs(message, message.platform_identity(sender_id, trusted))
-                self.assertEqual(expected, message._platform_authenticated)
+                self.assertEqual(expected, message._origin_authenticated)
 
     def test_authentication_is_scoped_to_effective_user_copy(self):
         origin = MagicMock()
@@ -21,7 +21,7 @@ class MessagePlatformAuthTest(unittest.TestCase):
         effective._authenticated = False
         origin.get_effective_user.return_value = effective
         message = Message('hello', Mode.render_txt)
-        message._platform_authenticated = True
+        message.origin_authentication(True)
         result = message.effective_message_user(origin)
         self.assertIsNot(result, effective)
         self.assertTrue(result._authenticated)
@@ -42,7 +42,7 @@ class MessagePlatformAuthTest(unittest.TestCase):
         effective._authenticated = True
         origin.get_effective_user.return_value = effective
         message = Message('hello', Mode.render_txt)
-        message._platform_authenticated = False
+        message.platform_identity(0)
         result = message.effective_message_user(origin)
         self.assertFalse(result._authenticated)
         self.assertTrue(effective._authenticated)

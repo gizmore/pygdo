@@ -97,6 +97,9 @@ class TcpSession:
                 Application.set_current_user(self.user)
                 msg = Message(line, Mode.render_cli)
                 msg._tcp_origin = self
+                # The socket proved the connector account, not the linked
+                # account that will provide shared settings and permissions.
+                msg.origin_authentication(not self.user.is_ghost() and self.user.is_authenticated())
                 msg.env_user(self.user).env_server(self.connector._server).env_channel(self.channel).env_mode(Mode.render_cli).env_session(self.session)
                 msg.trigger_discovery(True, self.reply_with_trigger)
                 try:

@@ -7,6 +7,14 @@ from gdo.base.Message import Message
 from gdo.net.connector.TCP import TcpSession
 
 
+class LinkedAccount:
+    def __init__(self, authenticated):
+        self._authenticated = authenticated
+
+    def is_authenticated(self):
+        return self._authenticated
+
+
 class TcpPreAuthTest(IsolatedAsyncioTestCase):
     def make_session(self, *lines):
         reader = asyncio.StreamReader()
@@ -43,13 +51,42 @@ class TcpPreAuthTest(IsolatedAsyncioTestCase):
                     mode=MagicMock(), set_current_user=MagicMock())
     async def test_login_and_authenticated_commands_still_reach_dispatch(self):
         session = self.make_session(b'!tcpauth fixture "example&&password"', b'!whoami')
+        origin = session.user
+        linked = LinkedAccount(False)
+        origin.get_effective_user.return_value = linked
+        origin.is_authenticated.return_value = False
         seen = []
 
         async def dispatch(message):
-            seen.append(message._message)
-            session.user.is_ghost.return_value = False
+            effective = message.effective_message_user(origin)
+            self.assertIsNot(effective, linked)
+            seen.append((message._message, effective.is_authenticated()))
+            if origin.is_ghost():
+                origin.is_ghost.return_value = False
+                origin.is_authenticated.return_value = True
 
         with patch.object(Message, 'execute', autospec=True, side_effect=dispatch):
             await session.run()
 
-        self.assertEqual(['!tcpauth fixture "example&&password"', '!whoami'], seen)
+        self.assertEqual([('!tcpauth fixture "example&&password"', False), ('!whoami', True)], seen)
+        self.assertFalse(linked.is_authenticated())
+
+    @patch.multiple(Application, tick=MagicMock(), fresh_page=MagicMock(),
+                    mode=MagicMock(), set_current_user=MagicMock())
+    async def test_linked_authentication_never_authenticates_the_socket(self):
+        session = self.make_session(b'!whoami')
+        origin = session.user
+        origin.is_ghost.return_value = False
+        origin.is_authenticated.return_value = False
+        linked = LinkedAccount(True)
+        origin.get_effective_user.return_value = linked
+        seen = []
+
+        async def dispatch(message):
+            seen.append(message.effective_message_user(origin).is_authenticated())
+
+        with patch.object(Message, 'execute', autospec=True, side_effect=dispatch):
+            await session.run()
+
+        self.assertEqual([False], seen)
+        self.assertTrue(linked.is_authenticated())

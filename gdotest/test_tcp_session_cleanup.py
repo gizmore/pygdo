@@ -3,9 +3,11 @@ import asyncio
 import secrets
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from gdo.base.Application import Application
 from gdo.base.ModuleLoader import ModuleLoader
+from gdo.chat.method.say_in import say_in
 from gdo.core.GDO_Server import GDO_Server
 
 
@@ -47,6 +49,30 @@ class TcpReconnectTest(IsolatedAsyncioTestCase):
                         except TimeoutError:
                             self.fail(f"connection {attempt}: HELO received, no authentication reply in 5s")
                         self.assertIn(expected, reply.lower())
+                        if attempt == 1:
+                            origin = server.get_user_by_name(username)
+                            linked = await server.get_or_create_user("linked" + secrets.token_hex(4))
+                            origin.save_val("user_link", linked.get_id())
+                        else:
+                            # The linked account is signed out and has no admin permission.
+                            # The login belongs to this socket; it must not grant admin.
+                            received = asyncio.get_running_loop().create_future()
+                            publish = Application.EVENTS.publish
+
+                            async def probe(event, *args, **kwargs):
+                                if event == 'new_message' and args[0]._message == '$whoami' and not received.done():
+                                    received.set_result(args[0]._env_user)
+                                return await publish(event, *args, **kwargs)
+
+                            with patch.object(Application.EVENTS, 'publish', side_effect=probe):
+                                writer.write(b"$whoami\r\n")
+                                await writer.drain()
+                                effective = await asyncio.wait_for(received, 5)
+                                await asyncio.wait_for(reader.readline(), 5)
+                            self.assertEqual(linked.get_id(), effective.get_id())
+                            self.assertTrue(effective.is_authenticated())
+                            self.assertFalse(say_in().has_permission(effective, display_error=False))
+                            self.assertFalse(linked.is_authenticated())
                     finally:
                         writer.close()
                         await writer.wait_closed()
