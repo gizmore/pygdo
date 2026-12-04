@@ -48,7 +48,7 @@ class GDT_Page(GDT):
         self._title_bar = GDT_Bar('title').horizontal()
         self._top_bar = GDT_Container()
         self._left_bar = GDT_Bar('left').vertical()
-        self._right_bar = GDT_Bar('right').vertical()
+        self._right_bar = GDT_Bar('right').vertical().reverse_groups()
         self._bottom_bar = GDT_Container()
         Application.clear_assets()
         return self

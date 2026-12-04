@@ -7,7 +7,7 @@ from gdo.ui.WithFlow import WithFlow
 
 class GDT_Bar(WithName, GDT_Container):
 
-    __slots__ = ('_flow_horz', '_group_starts', '_entry_modules', '_active_module')
+    __slots__ = ('_flow_horz', '_group_starts', '_entry_modules', '_active_module', '_reverse_groups')
 
     def __init__(self, name: str = None):
         super().__init__()
@@ -15,7 +15,12 @@ class GDT_Bar(WithName, GDT_Container):
         self._group_starts = set()
         self._entry_modules = {}
         self._active_module = None
+        self._reverse_groups = False
         # self.name(name or self.generate_name())
+
+    def reverse_groups(self):
+        self._reverse_groups = True
+        return self
 
     def render_html(self, mode: Mode = Mode.render_html):
         return f'<ul id="bar-{self._name}" class="gdt-bar {self.render_class()}">{self.render_bar_fields()}</ul>'
@@ -27,7 +32,13 @@ class GDT_Bar(WithName, GDT_Container):
 
     def render_bar_fields(self):
         fields = []
-        for index, gdt in enumerate(self._fields):
+        indices = range(len(self._fields))
+        if self._reverse_groups:
+            boundaries = sorted(self._group_starts | {0, len(self._fields)})
+            groups = list(zip(boundaries, boundaries[1:]))
+            indices = (index for start, end in reversed(groups) for index in range(start, end))
+        for index in indices:
+            gdt = self._fields[index]
             classes = []
             if index in self._group_starts:
                 classes.append('gdt-bar-group-start')

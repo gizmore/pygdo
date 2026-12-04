@@ -7,20 +7,19 @@ from gdo.ui.GDT_Page import GDT_Page
 
 class SidebarGroupsTest(unittest.TestCase):
     def test_entries_from_one_module_share_a_group(self):
-        page = GDT_Page()
-        page._left_bar = GDT_Bar('left')
-        page._right_bar = GDT_Bar('right')
+        page = GDT_Page().init()
 
-        def add_entries(count):
+        def add_entries(name, count):
             def add(page):
-                for _ in range(count):
+                for index in range(count):
                     field = MagicMock()
-                    field.render_html.return_value = '<a>Link</a>'
+                    field.render_html.return_value = f'<a>{name}-{index}</a>'
                     page._left_bar.add_field(field)
                     page._right_bar.add_field(field)
             return add
 
-        modules = [MagicMock(gdo_init_sidebar=add_entries(count)) for count in (1, 3, 0, 1)]
+        modules = [MagicMock(gdo_init_sidebar=add_entries(str(index), count))
+                   for index, count in enumerate((1, 3, 0, 1))]
         for module in modules:
             module._priority = 50
         with patch('gdo.ui.GDT_Page.ModuleLoader.instance') as loader:
@@ -41,7 +40,7 @@ class SidebarGroupsTest(unittest.TestCase):
             self.assertIn('gdo-active-module', row)
         self.assertNotIn('gdo-active-module', rows[4])
         page._right_bar._active_module = modules[1].get_name
-        self.assertEqual(rows, page._right_bar.render_bar_fields().splitlines())
+        self.assertEqual([rows[4], *rows[1:4], rows[0]], page._right_bar.render_bar_fields().splitlines())
 
     def test_sidebar_modules_are_sorted_by_descending_priority_stably(self):
         page = GDT_Page()
