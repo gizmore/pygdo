@@ -120,6 +120,10 @@ class Method(WithPermissionCheck, WithEnv, WithError, GDT):
     def gdo_transactional(self) -> bool:
         return Application.get_request_method() != 'GET'
 
+    def gdo_raw_post_limit(self) -> int:
+        """Return a byte limit to receive the original POST body via pygdo.raw_body."""
+        return 0
+
     def gdo_locks_session(self) -> bool:
         """Whether this state-changing method serializes its session.
 

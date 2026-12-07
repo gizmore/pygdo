@@ -296,7 +296,22 @@ def pygdo_application(environ, start_response):
             if not method:
                 method = not_found().env_server(server).env_user(session.get_user())
 
-            if is_multipart_post(environ):
+            raw_limit = method.gdo_raw_post_limit()
+            if raw_limit and environ['REQUEST_METHOD'] == 'POST':
+                try:
+                    length = int(environ.get('CONTENT_LENGTH') or '-1')
+                except ValueError:
+                    length = -1
+                if length < 0 or length > raw_limit:
+                    status = '413 Payload Too Large' if length > raw_limit else '400 Bad Request'
+                    start_response(status, [('Content-Length', '0')])
+                    return
+                body = environ['wsgi.input'].read(length)
+                if len(body) != length:
+                    start_response('400 Bad Request', [('Content-Length', '0')])
+                    return
+                environ['pygdo.raw_body'] = body
+            elif is_multipart_post(environ):
                     ctype = environ.get('CONTENT_TYPE', '')
                     length = int(environ.get('CONTENT_LENGTH', 0))
                     body = environ['wsgi.input'].read(length)

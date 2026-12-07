@@ -197,30 +197,40 @@ async def app(scope, receive, send):
                         method = not_found().env_server(server).env_user(user).input('_url', url)
 
                 if Application.get_request_method() == 'POST':
-                    body = b""
+                    raw_limit = method.gdo_raw_post_limit()
+                    body = bytearray()
                     while True:
                         message = await receive()
                         if message["type"] == "http.disconnect":
                             return
                         if message['type'] == 'http.request':
-                            body += message.get('body', b'')
+                            chunk = message.get('body', b'')
+                            if raw_limit and len(body) + len(chunk) > raw_limit:
+                                await send({'type': 'http.response.start', 'status': 413,
+                                            'headers': [(b'content-length', b'0')]})
+                                await send({'type': 'http.response.body', 'body': b''})
+                                return
+                            body.extend(chunk)
                             if not message.get('more_body', False):
                                 break
-                    content_type, options = parse_options_header(Application.get_client_header('content-type'))
-                    if content_type == "multipart/form-data" and 'boundary' in options:
-                        stream = io.BytesIO(body)
-                        parser = MultipartParser(stream, options["boundary"])
-                        qs = {}
-                        for part in parser:
-                            if part.filename:
-                                args.add_file(part.name, part.filename, part.raw)
-                            else:
-                                qs[part.name] = part.value
-                        for part in parser.parts():
-                            part.close()
-                        args.add_post_vars(qs)
+                    if raw_limit:
+                        scope['pygdo.raw_body'] = bytes(body)
                     else:
-                        args.add_post_vars(parse_qs(body.decode()))
+                        content_type, options = parse_options_header(Application.get_client_header('content-type', ''))
+                        if content_type == "multipart/form-data" and 'boundary' in options:
+                            stream = io.BytesIO(body)
+                            parser = MultipartParser(stream, options["boundary"])
+                            qs = {}
+                            for part in parser:
+                                if part.filename:
+                                    args.add_file(part.name, part.filename, part.raw)
+                                else:
+                                    qs[part.name] = part.value
+                            for part in parser.parts():
+                                part.close()
+                            args.add_post_vars(qs)
+                        else:
+                            args.add_post_vars(parse_qs(body.decode()))
 
                 method._raw_args = args
                 method.env_user(user).env_session(session).env_server(user.get_server())
