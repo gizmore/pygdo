@@ -1,12 +1,15 @@
+from gdo.base.Application import Application
 from gdo.base.GDO import GDO
 from gdo.base.GDT import GDT
 from gdo.base.Query import Query
 from gdo.base.ModuleLoader import ModuleLoader
 from gdo.core.GDO_User import GDO_User
+from gdo.core.GDT_Container import GDT_Container
 from gdo.core.GDT_Field import GDT_Field
 from gdo.core.GDT_UserSetting import GDT_UserSetting
 from gdo.core.WithObject import WithObject
 from gdo.table.MethodQueryTable import MethodQueryTable
+from gdo.ui.GDT_Button import GDT_Button
 from gdo.ui.GDT_Link import GDT_Link
 from gdo.base.util.href import href
 
@@ -34,6 +37,14 @@ class users(MethodQueryTable):
 
     def gdo_user_permission(self) -> str | None:
         return 'admin'
+
+    def gdo_execute(self) -> GDT:
+        table = super().gdo_execute()
+        if self._env_http and Application.is_html() and self._env_user.is_admin():
+            button = (GDT_Button('new_user').href(href('admin', 'new_user'))
+                      .text('mt_admin_new_user').icon('add'))
+            return GDT_Container().vertical().add_fields(button, table)
+        return table
 
     def gdo_paginate_size(self) -> int:
         return 50
