@@ -1,3 +1,5 @@
+from typing import Self
+
 from gdo.base.GDT import GDT
 from gdo.base.Render import Mode
 from gdo.base.Util import html
@@ -17,6 +19,10 @@ class GDT_Button(WithName, WithText, GDT_Field):
         self._default_button = default_button
         return self
 
+    def icon_only(self, enabled: bool = True) -> Self:
+        self._icon_only = enabled
+        return self
+
     def calling(self, call: callable):
         self._call = call
         return self
@@ -32,9 +38,9 @@ class GDT_Button(WithName, WithText, GDT_Field):
             href = href.replace('%ID%', identifier).replace('%25ID%25', identifier)
         return html(href)
 
-    def render_html(self, *, icon_only: bool = False) -> str:
+    def render_html(self) -> str:
         content = self.render_icon(Mode.render_html)
-        if not icon_only:
+        if not getattr(self, '_icon_only', False):
             text = self.render_text() if self.has_text() else html(self.get_val() or self.get_name())
             content += f'<span>{text}</span>'
         if hasattr(self, '_href'):
