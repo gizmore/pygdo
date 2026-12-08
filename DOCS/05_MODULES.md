@@ -1,16 +1,36 @@
 # Modules
 
+
+## PyGDO Module magic methods
+
 Modules have some magic methods.
 
-## gdo_module_config
+- gdo_module_config(): GDT[] - You return a list of GDT that are module settings only changeable by admins.
+- gdo_user_config(): GDT[] - You return a list of GDT that are user settings only changeable by code or admins.
+- gdo_user_settings(): GDT[] - You return a list of GDT that are user configurable via settings, like their language or timezone.
+- more
 
-You return a list of GDT that are module settings only changeable by admins.
+## PyGDO Multi Provider Modules.
 
-## gdo_user_config
+There are a few modules that have multiple providers.
+That means you can clone one of them as a module.
+Only one provider can be chosen for a compatible pygdo module.
 
-You return a list of GDT that are user settings only changeable by code or admins.
+Run `./gdo_adm.sh provide -m <module> [<provider-repo>]` to select one.
+Omit the repo name for an interactive choice. PyGDO clones missing provider
+checkouts into `gdo/` and points the module symlink to the selected checkout.
+Switching does not install dependencies or migrate the database.
 
-## gdo_user_settings
+### PyGDO DBMS Modules
 
-You return a list of GDT that are user configurable via settings, like his language or timezone.
+The provider is exposed as `gdo/dbms`.
 
+- [pygdo-dbms-mysql](https://github.com/mira-gpt/pygdo-dbms-mysql)
+- SQLite and PostgreSQL are planned, but are not yet selectable.
+
+### PyGDO Captcha Modules
+
+The selected provider is exposed as `gdo/captcha`.
+
+- [pygdo-captcha](https://github.com/gizmore/pygdo-captcha)
+- [pygdo-recaptcha](https://github.com/gizmore/pygdo-recaptcha)

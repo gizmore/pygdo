@@ -89,7 +89,8 @@ class ModuleLoader:
             if not matches:
                 print(f"Pattern {pattern} does not match any module.", file=sys.stderr)
             for dirname in matches:
-                if not dirname.startswith('_'):
+                # Provider checkouts are activated through their module alias.
+                if not dirname.startswith(('_', 'pygdo-')):
                     if Files.is_dir(path + dirname):
                         if module := self.load_module_fs(dirname, installed):
                             loaded[dirname] = module

@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+from subprocess import CalledProcessError
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from gdoadm import App
@@ -93,6 +96,125 @@ class MigrateProvisionTest(unittest.IsolatedAsyncioTestCase):
                 patch('gdoadm.subprocess.run') as run:
             await App().provide()
         run.assert_called_once_with(['git', 'clone', 'https://example.test/dependency', '/tmp/gdo/dependency'], check=True)
+
+    async def test_provide_prompts_for_captcha_and_links_selected_checkout(self):
+        loader = MagicMock()
+        loader.load_modules_fs.return_value = {}
+        providers = {'captcha': (['https://example.test/pygdo-captcha', 'https://example.test/pygdo-recaptcha'], [], False)}
+        with TemporaryDirectory() as workdir, \
+                patch('sys.argv', ['gdoadm.py', 'provide', '--ssh', 'captcha']), \
+                patch('gdoadm.ModuleLoader.instance', return_value=loader), \
+                patch.object(App, '_load_provider_toml', return_value=providers), \
+                patch.object(App, 'post_install'), \
+                patch('gdoadm.Application.file_path', return_value=workdir), \
+                patch('gdoadm.subprocess.run') as run, \
+                patch('builtins.input', side_effect=['0', '-1', '3', '2', '']) as prompt:
+            checkout = Path(workdir) / 'pygdo-recaptcha'
+            run.side_effect = lambda *args, **kwargs: checkout.mkdir()
+            await App().provide()
+            run.assert_called_once_with(['git', 'clone', 'ssh://git@example.test/pygdo-recaptcha', str(checkout)], check=True)
+            self.assertEqual((Path(workdir) / 'captcha').readlink(), Path('pygdo-recaptcha'))
+            self.assertEqual(prompt.call_count, 5)
+
+    async def test_provide_prompts_for_dbms_even_with_only_one_provider(self):
+        loader = MagicMock()
+        loader.load_modules_fs.return_value = {}
+        with TemporaryDirectory() as workdir, \
+                patch('sys.argv', ['gdoadm.py', 'provide', 'dbms']), \
+                patch('gdoadm.ModuleLoader.instance', return_value=loader), \
+                patch('gdoadm.Application.file_path', side_effect=lambda path='': str(
+                    Path(__file__).resolve().parents[1] / path) if path.endswith('deps.toml') else workdir), \
+                patch('gdoadm.subprocess.run') as run, \
+                patch('builtins.input', side_effect=EOFError) as prompt:
+            with self.assertRaises(SystemExit) as error:
+                await App().provide()
+            self.assertEqual(error.exception.code, 1)
+            prompt.assert_called_once()
+            self.assertIn('Provider', prompt.call_args.args[0])
+            run.assert_not_called()
+
+    def test_existing_checkout_is_reused_and_existing_alias_is_never_replaced(self):
+        url = 'https://example.test/pygdo-dbms-mysql'
+        with TemporaryDirectory() as workdir, patch('gdoadm.subprocess.run') as run:
+            checkout = Path(workdir) / 'pygdo-dbms-mysql'
+            (checkout / '.git').mkdir(parents=True)
+            run.return_value.returncode = 0
+            run.return_value.stdout = 'git@example.test:pygdo-dbms-mysql.git\n'
+            App._clone_provider(workdir, 'dbms', url, True)
+            self.assertEqual((Path(workdir) / 'dbms').readlink(), checkout.relative_to(workdir))
+            self.assertEqual(run.call_args.args[0][:3], ['git', 'config', '--file'])
+            with self.assertRaisesRegex(SystemExit, 'Refusing to replace'):
+                App._clone_provider(workdir, 'dbms', 'https://example.test/pygdo-dbms-sqlite', True)
+            run.assert_called_once()
+
+    async def test_switch_clones_missing_provider_then_repoints_alias(self):
+        providers = {'dbms': (['https://example.test/pygdo-dbms-mysql',
+                               'https://example.test/pygdo-dbms-sqlite'], [], False)}
+        with TemporaryDirectory() as workdir, \
+                patch('sys.argv', ['gdoadm.py', 'provide', '-m', 'dbms', 'pygdo-dbms-sqlite']), \
+                patch('gdoadm.Application.file_path', return_value=workdir), \
+                patch.object(App, '_load_provider_toml', return_value=providers), \
+                patch.object(App, 'post_install') as post_install, \
+                patch('gdoadm.subprocess.run') as run, patch('builtins.input') as prompt:
+            old = Path(workdir) / 'pygdo-dbms-mysql'
+            old.mkdir()
+            alias = Path(workdir) / 'dbms'
+            alias.symlink_to(old.name)
+            new = Path(workdir) / 'pygdo-dbms-sqlite'
+            command = ['git', 'clone', 'https://example.test/pygdo-dbms-sqlite', str(new)]
+
+            run.side_effect = CalledProcessError(1, command)
+            with self.assertRaises(CalledProcessError):
+                await App().provide()
+            self.assertEqual(alias.resolve(), old)
+
+            def finish_clone(*args, **kwargs):
+                self.assertEqual(alias.resolve(), old)
+                new.mkdir()
+
+            run.reset_mock(side_effect=True)
+            run.side_effect = finish_clone
+            await App().provide()
+            self.assertEqual(alias.readlink(), Path(new.name))
+            self.assertTrue(old.is_dir())
+            run.assert_called_once_with(command, check=True)
+            prompt.assert_not_called()
+            post_install.assert_not_called()
+
+    async def test_switch_without_repo_prompts_and_reuses_checkout(self):
+        providers = {'captcha': (['https://example.test/pygdo-captcha',
+                                  'https://example.test/pygdo-recaptcha'], [], False)}
+        with TemporaryDirectory() as workdir, \
+                patch('sys.argv', ['gdoadm.py', 'provide', '-m', 'captcha']), \
+                patch('gdoadm.Application.file_path', return_value=workdir), \
+                patch.object(App, '_load_provider_toml', return_value=providers), \
+                patch('gdoadm.subprocess.run') as run, \
+                patch('builtins.input', return_value='pygdo-recaptcha') as prompt:
+            alias = Path(workdir) / 'captcha'
+            alias.symlink_to('pygdo-captcha')
+            checkout = Path(workdir) / 'pygdo-recaptcha'
+            (checkout / '.git').mkdir(parents=True)
+            run.return_value.returncode = 0
+            run.return_value.stdout = 'git@example.test:pygdo-recaptcha.git\n'
+            await App().provide()
+            self.assertEqual(alias.resolve(), checkout)
+            prompt.assert_called_once()
+            self.assertEqual(run.call_args.args[0][:3], ['git', 'config', '--file'])
+            run.assert_called_once()
+
+    def test_switch_does_not_replace_a_directory_or_unrelated_symlink(self):
+        with TemporaryDirectory() as workdir, patch('gdoadm.subprocess.run') as run:
+            alias = Path(workdir) / 'dbms'
+            url = 'https://example.test/pygdo-dbms-mysql'
+            alias.mkdir()
+            with self.assertRaisesRegex(SystemExit, 'Refusing to replace'):
+                App._clone_provider(workdir, 'dbms', url, True, replace_from=('pygdo-dbms-mysql',))
+            alias.rmdir()
+            alias.symlink_to('other-module')
+            with self.assertRaisesRegex(SystemExit, 'Refusing to replace'):
+                App._clone_provider(workdir, 'dbms', url, True, replace_from=('pygdo-dbms-mysql',))
+            self.assertEqual(alias.readlink(), Path('other-module'))
+            run.assert_not_called()
 
 
 class MigrateErrorTest(unittest.TestCase):

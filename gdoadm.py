@@ -2,8 +2,10 @@ import argparse
 import asyncio
 import getpass
 import os
+import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from gdo.base.Application import Application
 from gdo.base.GDT import GDT
@@ -17,7 +19,7 @@ from gdo.core.GDO_UserPermission import GDO_UserPermission
 from gdo.core.method.clear_cache import clear_cache
 from gdo.install.Config import Config
 from gdo.install.Installer import Installer
-from gdoproviders import git_remote_url
+from gdoproviders import MULTI_PROVIDERS, git_remote_url
 
 
 class App:
@@ -175,22 +177,107 @@ class App:
     def _load_provider_toml(self) -> dict:
         return Installer.load_provider_toml()
 
+    @staticmethod
+    def _provider_name(url):
+        return url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git')
+
+    @staticmethod
+    def _provider_choice(name, urls, args, multi, *, force_prompt=False):
+        urls = [git_remote_url(url, args.ssh) for url in urls]
+        if not force_prompt and (not multi or args.yes):
+            return urls[0]
+        print(f'Choose a provider for {name}:')
+        for i, url in enumerate(urls, 1):
+            print(f'{i}) {url}')
+        while True:
+            try:
+                reply = input(f'Provider [1–{len(urls)}, default 1]: ').strip()
+            except (EOFError, KeyboardInterrupt):
+                print('\nProvider selection cancelled.', file=sys.stderr)
+                raise SystemExit(1) from None
+            if reply and (match := next((url for url in urls if App._provider_name(url) == reply), None)):
+                return match
+            try:
+                selected = int(reply or '1')
+            except ValueError:
+                selected = 0
+            if 1 <= selected <= len(urls):
+                return urls[selected - 1]
+            print(f'Enter a number from 1 to {len(urls)}.')
+
+    @staticmethod
+    def _clone_provider(gdo_dir, name, url, multi, *, replace_from=()):
+        path = os.path.join(gdo_dir, name)
+        if not multi:
+            subprocess.run(['git', 'clone', url, path], check=True)
+            return
+        checkout_name = App._provider_name(url)
+        if not re.fullmatch(r'pygdo-[a-zA-Z0-9_-]+', checkout_name):
+            raise SystemExit(f'Invalid provider checkout name: {checkout_name}')
+        previous = None
+        if os.path.lexists(path):
+            if not os.path.islink(path) or (previous := os.readlink(path)) not in replace_from:
+                raise SystemExit(f'Refusing to replace existing module path: {path}')
+        checkout = os.path.join(gdo_dir, checkout_name)
+        if os.path.lexists(checkout):
+            if os.path.islink(checkout) or not os.path.isdir(os.path.join(checkout, '.git')):
+                raise SystemExit(f'Not a provider checkout: {checkout}')
+            result = subprocess.run(['git', 'config', '--file', os.path.join(checkout, '.git', 'config'),
+                                     '--get', 'remote.origin.url'], capture_output=True, text=True)
+            if result.returncode or git_remote_url(result.stdout.strip(), False) != git_remote_url(url, False):
+                raise SystemExit(f'Provider checkout has a different or missing origin: {checkout}')
+        else:
+            subprocess.run(['git', 'clone', url, checkout], check=True)
+        if previous is None:
+            os.symlink(checkout_name, path)
+        elif previous != checkout_name:
+            with TemporaryDirectory(prefix='.provider-', dir=gdo_dir) as stage:
+                link = os.path.join(stage, name)
+                os.symlink(checkout_name, link)
+                if not os.path.islink(path) or os.readlink(path) != previous:
+                    raise SystemExit(f'Provider changed during selection: {path}')
+                os.replace(link, path)
+
+    def _switch_provider(self, parser, args, providers):
+        name = args.multi.lower()
+        if not re.fullmatch(r'[a-z][a-z0-9_]*', name) or name not in providers:
+            parser.error(f'Unknown multi-provider module: {name}')
+        urls = providers[name][0]
+        if not urls or (name not in MULTI_PROVIDERS and len(urls) < 2):
+            parser.error(f'{name} is not a multi-provider module')
+        choices = {self._provider_name(url): url for url in urls}
+        if args.modules:
+            if args.modules not in choices:
+                parser.error(f'Unknown provider for {name}: {args.modules}. Available: {", ".join(choices)}')
+            url = git_remote_url(choices[args.modules], args.ssh)
+        else:
+            url = self._provider_choice(name, urls, args, True, force_prompt=True)
+        self._clone_provider(Application.file_path('gdo/'), name, url, True, replace_from=choices)
+        print(f'{name} -> {self._provider_name(url)} (source only; no install or migration run)')
+
     async def provide(self):
         """
         GIT clone a module and it's dependencies.
         """
-        parser = argparse.ArgumentParser(description='Download or print out modules. Example: ./gdo_adm.sh provide -y irc,blackjack')
-        parser.add_argument('modules', nargs='?')
-        parser.add_argument('-y', '--yes', action='store_true')
+        parser = argparse.ArgumentParser(description='Download modules or switch providers. '
+                                                    'Example: ./gdo_adm.sh provide -m dbms pygdo-dbms-mysql')
+        parser.add_argument('modules', metavar='MODULES_OR_PROVIDER', nargs='?',
+                            help='Comma-separated module names, or a provider repo name with -m')
+        parser.add_argument('-y', '--yes', action='store_true', help='Skip prompts and select the first provider')
         parser.add_argument('-s', '--ssh', action='store_true')
-        parser.add_argument('-a', '--all', action='store_true')
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument('-a', '--all', action='store_true')
+        mode.add_argument('-m', '--multi', metavar='MODULE',
+                          help='Switch provider, cloning it if missing; prompt if no provider is given')
         parser.add_argument('--no-install', action='store_true',
                             help='Only provide modules; do not start installation')
         args = parser.parse_args(sys.argv[2:])
 
+        providers = self._load_provider_toml()
+        if args.multi:
+            return self._switch_provider(parser, args, providers)
         loader = ModuleLoader.instance()
         on_disk = loader.load_modules_fs()
-        providers = self._load_provider_toml()
 
         if not args.modules and not args.all:
             print(f"There are {len(providers.keys())} modules known to me:")
@@ -238,58 +325,38 @@ class App:
             if args.no_install:
                 return
             if not args.yes:
-                choice = input('Shall i do this now? (y)').lower()
-                if choice != 'y' or choice != '':
+                choice = input('Install the existing modules now? [y/N]: ').strip().lower()
+                if choice != 'y':
                     exit(0)
             process_args = ["./gdo_adm.sh", "install"]
             if args.yes:
                 process_args.append('--yes')
-            process_args.append(args.modules)
+            process_args.append('--all' if args.all else args.modules)
             subprocess.run(process_args, check=True)
             exit(0)
         need = missing
         print(f"You need to clone {len(need)} modules: {', '.join(need)}.")
         choices = {}
         for name in need:
-            multi = providers[name][0]
-            if len(multi) > 1:
-                while True:
-                    try:
-                        n = 0
-                        print(f"{name} has multiple providers:")
-                        for url in multi:
-                            n += 1
-                            print(f"{n}) {git_remote_url(url, args.ssh)}")
-                        if args.yes:
-                            n = 1
-                        else:
-                            choice = input(f"Please enter a choice from 1 to {n} (1): ")
-                            if choice == '':
-                                n = 1
-                            else:
-                                n = int(choice)
-                        choices[name] = git_remote_url(multi[n - 1], args.ssh)
-                        break
-                    except KeyboardInterrupt:
-                        exit(-1)
-                    except Exception:
-                        print('ERROR!')
-            else:
-                choices[name] = git_remote_url(multi[0], args.ssh)
-        print(f"I will download {len(choices)} modules as a git repository:")
-        for name, url in choices.items():
+            urls = providers[name][0]
+            multi = name in MULTI_PROVIDERS or len(urls) > 1
+            choices[name] = (self._provider_choice(name, urls, args, multi), multi)
+        print(f"I will provide {len(choices)} modules:")
+        for name, (url, _) in choices.items():
             print(f"{name}: {url}")
         if not args.yes:
-            input("Is that OK? Press Enter.")
+            try:
+                input("Is that OK? Press Enter.")
+            except (EOFError, KeyboardInterrupt):
+                print('\nProvisioning cancelled.', file=sys.stderr)
+                raise SystemExit(1) from None
         old_dir = Application.file_path()
         gdo_dir = Application.file_path('gdo/')
-        os.chdir(gdo_dir)
-        for name, url in choices.items():
-            print(f"{name}: {url}")
-            path = os.path.join(gdo_dir, name)
-            clone_cmd = ["git", "clone", url, path]
-            subprocess.run(clone_cmd, check=True)
-        os.chdir(old_dir)
+        try:
+            for name, (url, multi) in choices.items():
+                self._clone_provider(gdo_dir, name, url, multi)
+        finally:
+            os.chdir(old_dir)
         self.post_install()
         print("All done!")
 

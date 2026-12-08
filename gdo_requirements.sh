@@ -12,6 +12,8 @@ echo "Installing module-specific requirements (if any)..."
 echo "Thanks to greycat @ libera#bash"
 
 for d in ./gdo/*/; do
+  # Install requirements through the active module alias only.
+  case "${d%/}" in ./gdo/pygdo-*) continue ;; esac
   REQFILE="$d/requirements.txt"
   if [[ -s "$REQFILE" ]]; then
     echo "Installing in $d"

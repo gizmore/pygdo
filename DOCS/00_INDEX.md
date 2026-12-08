@@ -1,6 +1,7 @@
 # PyGDOv8 Documentation
 
 Welcome to the PyGDO documentation.
+Written by a Human for Humans.
 
 ## PyGDOv8 ToC
 
