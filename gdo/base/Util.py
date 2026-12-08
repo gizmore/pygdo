@@ -619,6 +619,10 @@ class Arrays:
 
 class Random:
 
+    # Keep one representative of easily confused groups such as B/8, S/5
+    # and Z/2. O/0 and I/L/1 are omitted entirely.
+    READABLE_CODE_ALPHABET = '23456789ACDEFHJKMNPQRTUVWXY'
+
     _seed: int
     _old_state: any
 
@@ -639,6 +643,11 @@ class Random:
     @staticmethod
     def token(length: int):
         return secrets.token_hex(length)
+
+    @classmethod
+    def readable_code(cls, length: int) -> str:
+        """Generate an uppercase code meant to be transcribed by a person."""
+        return ''.join(secrets.choice(cls.READABLE_CODE_ALPHABET) for _ in range(length))
 
     @staticmethod
     def rand(lo: int = 0, hi: int = sys.maxsize):
