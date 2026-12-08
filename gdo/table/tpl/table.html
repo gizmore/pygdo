@@ -1,4 +1,6 @@
 <%
+from gdo.ui.WithUIHints import WithUIHints
+
 result = method.gdo_table_result()
 ordered = method.gdo_ordered()
 order_field = method.table_order_field() if ordered else None
@@ -35,7 +37,7 @@ if searched:
         write('<th')
         if cell_class := gdt.html_cell_class():
             write(f' class="{cell_class}"')
-        if gdt.is_shrink():
+        if isinstance(gdt, WithUIHints) and gdt.is_shrink():
             write(' style="width:1%;white-space:nowrap"')
         write('>')
         write(gdt.render_label())
@@ -57,7 +59,7 @@ if searched:
             write('<td')
             if cell_class := gdt.html_cell_class():
                 write(f' class="{cell_class}"')
-            if gdt.is_shrink():
+            if isinstance(gdt, WithUIHints) and gdt.is_shrink():
                 write(' style="width:1%;white-space:nowrap"')
             write('>')
             if hasattr(method, func):

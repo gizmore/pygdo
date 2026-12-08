@@ -2,9 +2,10 @@ from gdo.base.GDT import GDT
 from gdo.base.Render import Mode
 from gdo.base.WithName import WithName
 from gdo.ui.WithIcon import WithIcon
+from gdo.ui.WithUIHints import WithUIHints
 
 
-class GDT_Icon(WithIcon, WithName, GDT):
+class GDT_Icon(WithIcon, WithName, WithUIHints, GDT):
 
     def __init__(self, name: str, alt_key: str = None, alt_args: tuple[str|int|float] = None, color: str = None, size: str = None):
         super().__init__()

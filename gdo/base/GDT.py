@@ -326,14 +326,6 @@ class GDT(WithSerialization):
         """Return optional CSS classes for this field's table cells."""
         return ''
 
-    def shrink(self, enabled: bool = True):
-        """Keep this field's table column as narrow as its contents allow."""
-        self._shrink = enabled
-        return self
-
-    def is_shrink(self) -> bool:
-        return getattr(self, '_shrink', False)
-
     def filter_type(self) -> str:
         return 'text'
 
