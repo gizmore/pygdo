@@ -32,9 +32,11 @@ class GDT_Button(WithName, WithText, GDT_Field):
             href = href.replace('%ID%', identifier).replace('%25ID%25', identifier)
         return html(href)
 
-    def render_html(self) -> str:
-        text = self.render_text() if self.has_text() else html(self.get_val() or self.get_name())
-        content = f'{self.render_icon(Mode.render_html)}<span>{text}</span>'
+    def render_html(self, *, icon_only: bool = False) -> str:
+        content = self.render_icon(Mode.render_html)
+        if not icon_only:
+            text = self.render_text() if self.has_text() else html(self.get_val() or self.get_name())
+            content += f'<span>{text}</span>'
         if hasattr(self, '_href'):
             return f'<a class="gdt-button" href="{self.render_href()}"{self.html_attrs()}>{content}</a>'
         return f'<button class="gdt-button" type="button"{self.html_attrs()}>{content}</button>'
