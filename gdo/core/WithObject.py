@@ -29,6 +29,12 @@ class WithObject:
         self._on_delete = 'SET NULL'
         return self
 
+    def cascade_delete_reference(self):
+        """Return the referenced table and column for an ON DELETE CASCADE."""
+        if getattr(self, '_on_delete', None) == 'CASCADE':
+            return self._table, self._table.primary_key_column().get_name()
+        return None
+
     def gdo_column_define(self) -> str:
         pk = self._table.primary_key_column()
         define = pk.gdo_column_define()

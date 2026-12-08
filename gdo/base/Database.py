@@ -28,6 +28,9 @@ class NopeConverter(MySQLConverter):
 
 
 class Database(WithPygdo):
+    supports_native_delete_cascade = True
+    cascade_placeholder = '%s'
+
     db_host: str
     db_name: str
     username: str
@@ -186,6 +189,22 @@ class Database(WithPygdo):
     def foreign_keys(self, state: bool = False):
         query = f"SET FOREIGN_KEY_CHECKS = %i" % state
         return self.query(query)
+
+    def cascade_tables(self):
+        """All installed GDO table definitions, including disabled modules."""
+        raise NotImplementedError('The backend must provide its complete cascade schema')
+
+    def cascade_transaction(self):
+        """Return a context manager yielding a DB-API cursor on the write connection.
+
+        The scope must roll back on failure, including when nested, and prevent
+        concurrent writes from changing the selected parents or their references.
+        """
+        raise NotImplementedError('The backend must provide a write-isolated cascade transaction')
+
+    def delete_with_cascade(self, gdo: 'GDO', where: str):
+        from gdo.base.DeleteCascade import DeleteCascade
+        return DeleteCascade(self).execute(gdo, where)
 
     def lock(self, name: str, timeout: float = 10.0) -> bool:
         return self.select(f"SELECT GET_LOCK('{name}', {timeout})", False).fetch_val() == '1'

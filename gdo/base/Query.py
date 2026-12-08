@@ -302,7 +302,11 @@ class Query:
         try:
             if self.is_select():
                 return db.select(query, use_dict, self._fetch_as, self._debug).nocache(self._nocache)
-            else:
-                return db.query(query, self._debug)
+            if self.is_delete() and getattr(db, 'supports_native_delete_cascade', True) is False:
+                gdo = getattr(self, '_gdo', None)
+                if gdo is None or self._table != gdo.gdo_table_name() or self._join or not self._where:
+                    raise GDODBException('Software cascade requires a GDO delete with a WHERE and no joins', query)
+                return db.delete_with_cascade(gdo, self._where)
+            return db.query(query, self._debug)
         except (AttributeError, InterfaceError, ProgrammingError, DataError, DatabaseError) as ex:
             raise GDODBException(str(ex), query)
