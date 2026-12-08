@@ -8,7 +8,10 @@ Modules have some magic methods.
 - gdo_module_config(): GDT[] - You return a list of GDT that are module settings only changeable by admins.
 - gdo_user_config(): GDT[] - You return a list of GDT that are user settings only changeable by code or admins.
 - gdo_user_settings(): GDT[] - You return a list of GDT that are user configurable via settings, like their language or timezone.
-- more
+- gdo_dependencies(): str[] - You return a list of module names as dependencies.
+- gdo_friendencies(): str[] - You return a list of module names as those which can optionally add features.
+- more…
+
 
 ## PyGDO Multi Provider Modules.
 
@@ -21,13 +24,14 @@ Omit the repo name for an interactive choice. PyGDO clones missing provider
 checkouts into `gdo/` and points the module symlink to the selected checkout.
 Switching does not install dependencies or migrate the database.
 
+
 ### PyGDO DBMS Modules
 
 The provider is exposed as `gdo/dbms`.
 
 - [pygdo-dbms-mysql](https://github.com/mira-gpt/pygdo-dbms-mysql)
-- [pygdo-dbms-sqlite](https://github.com/mira-gpt/pygdo-dbms-sqlite) (schema draft; selecting it does not switch the runtime)
-- [pygdo-dbms-postgres](https://github.com/mira-gpt/pygdo-dbms-postgres) (schema draft; selecting it does not switch the runtime)
+- [pygdo-dbms-sqlite](https://github.com/mira-gpt/pygdo-dbms-sqlite)
+- [pygdo-dbms-postgres](https://github.com/mira-gpt/pygdo-dbms-postgres)
 
 ### PyGDO Captcha Modules
 
