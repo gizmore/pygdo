@@ -28,7 +28,7 @@ the whole process.
 
 `gdo_persistent()` controls the lifetime of a table's **process-local object
 cache**, not whether its rows are stored in the database. It defaults to
-`False`. A cached GDO can override it to return `True`:
+`False`. A *persistently* cached GDO can override it to return `True`:
 
 ```python
 def gdo_persistent(self) -> bool:
