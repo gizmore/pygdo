@@ -39,6 +39,8 @@ class WithPermissionCheck:
         # A cached permission never substitutes for a current balance check.
         if not self.has_price_permission(user, display_error):
             return False
+        if not self.allows_connector():
+            return False if not display_error else self.err_connector_not_supported()
         cached = self.CACHE.setdefault(self.__class__, {}) if self._USE_CACHE.get() else None
         if cached is not None and cached.get(user):
             return True
@@ -64,8 +66,6 @@ class WithPermissionCheck:
         #         return False if not display_error else self.err_not_authenticated()
         if not self.gdo_has_permission(user):
             return False if not display_error else self.err_generic_permission()
-        if not self.allows_connector():
-            return False if not display_error else self.err_connector_not_supported()
         if self._env_channel and self._disabled_in_channel(self._env_channel):
             return False if not display_error else self.err_method_disabled()
         if self._disabled_in_server(self._env_server):

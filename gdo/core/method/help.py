@@ -54,12 +54,12 @@ class help(Method):
     def show_help_for(self, trigger) -> GDT:
         loader = ModuleLoader.instance()
         if method := loader.get_method(trigger):
-            mode = Application.get_mode()
             method.env_copy(self)
-            usage = method.render_cli_usage()
-            return GDT_String('help').text('msg_help_for', (Render.bold(trigger, mode), method.gdo_render_descr(), usage))
-        else:
-            return self.err('err_module', (html(trigger)))
+            if method.allows_connector():
+                mode = Application.get_mode()
+                usage = method.render_cli_usage()
+                return GDT_String('help').text('msg_help_for', (Render.bold(trigger, mode), method.gdo_render_descr(), usage))
+        return self.err('err_module', (html(trigger)))
 
     def show_all_commands(self):
         loader = ModuleLoader.instance()

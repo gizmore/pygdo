@@ -172,12 +172,14 @@ class Method(WithPermissionCheck, WithEnv, WithError, GDT):
         return None # 'ghost,member,guest,chappy'
 
     def gdo_connectors(self) -> str:
-        """
-        Comma separated list of supported connectors. An empty string means all
-        :return:
-        :rtype:
-        """
-        return ''
+        """Comma-separated list of supported connectors, defaulting to the module policy."""
+        module = getattr(self, '_module', None)
+        if module is None:
+            try:
+                module = self.gdo_module()
+            except (AttributeError, KeyError):
+                return ''  # Standalone methods outside a loaded module.
+        return module.gdo_method_connectors()
 
     @classmethod
     def gdo_cli_literal_tail(cls) -> bool:
@@ -461,6 +463,8 @@ class Method(WithPermissionCheck, WithEnv, WithError, GDT):
         if not self._env_user.is_authenticated():
             if token := self._raw_args.get_val('_auth'):
                 if uid := self.validate_auth_token(token[0]):
+                    if not method.allows_connector():
+                        return method.err_connector_not_supported()
                     from gdo.core.GDO_User import GDO_User
                     user = GDO_User.table().get_by_aid(uid)
                     self.env_user(user, False)

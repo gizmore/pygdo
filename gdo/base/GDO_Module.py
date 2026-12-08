@@ -97,6 +97,10 @@ class GDO_Module(WithModuleConfig, GDO):
         """The method rendered when this module is configured as the site root."""
         return 'welcome'
 
+    def gdo_method_connectors(self) -> str:
+        """Default connector list for methods in this module; empty allows all."""
+        return ''
+
     @cached_property
     def get_name(self):
         return self.__class__.__name__[7:]
