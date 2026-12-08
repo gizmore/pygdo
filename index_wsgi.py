@@ -426,11 +426,13 @@ def pygdo_application(environ, start_response):
             pass  # A broken logger must not prevent the fallback response.
         try:
             yield error_page(ex, start_response, server_error(), "500 Fatal Error", '1')
-        except Exception as ex:
-            Logger.exception(ex)
-            msg = str(ex) + Logger.traceback(ex)
+        except Exception as render_error:
+            Logger.exception(render_error)
+            from gdo.base.WebError import exception_text
+            msg = exception_text(ex)
             response_headers = [
                 ('Content-Type', 'text/plain; Charset=UTF-8'),
+                ('Cache-Control', 'private, no-store'),
                 ('Content-Length', str(bytelen(msg)))
             ]
             status = '500 PyGDO Totally Fatal Error'
@@ -452,6 +454,7 @@ def error_page(ex, start_response, method: Method, status: str, trace: str = Non
     response_body = page.method(method).result(result).render(Mode.render_html)
     response_headers = [
         ('Content-Type', 'text/html; Charset=UTF-8'),
+        ('Cache-Control', 'private, no-store'),
         ('Content-Length', str(bytelen(response_body)))
     ]
     start_response(status, response_headers)

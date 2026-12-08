@@ -41,9 +41,13 @@ class GDT_Error(GDT_Panel):
         return Render.red(self.render_text(Mode.render_telegram), Mode.render_telegram)
 
     @classmethod
-    def from_exception(cls, ex: Exception, title: str = '', tb = None):
-        Logger.exception(ex)
-        text = html(str(ex))
-        if not tb:
-            tb = Logger.traceback(ex, show_locals=False)
-        return cls().trace().title_raw(sitename() + " " + title).text_raw(f"<pre>{text}\n\n{tb}</pre>\n", False)
+    def from_exception(cls, ex: Exception, title: str = ''):
+        from gdo.base.Application import Application
+        from gdo.base.WebError import exception_text
+        from gdo.base.ErrorDiagnostics import sensitive_exception
+        if not sensitive_exception(ex):
+            Logger.exception(ex)
+        if Application.IS_HTTP:
+            Application.header('Cache-Control', 'private, no-store')
+        return cls().trace().title_raw(sitename() + " " + title).text_raw(
+            f"<pre>{html(exception_text(ex))}</pre>", False)

@@ -42,12 +42,12 @@
 }
 
 .gdt-card .card-body {
-    padding: 1.25rem;
+    padding: 0.875rem;
 }
 
 .gdt-card .gdt-card-header {
-    margin-bottom: 1rem;
-    padding-bottom: 0.875rem;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--bs-border-color, #dee2e6);
 }
 
@@ -67,23 +67,32 @@
 }
 
 .gdt-card .text {
-    line-height: 1.55;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.gdt-card .text > p {
+    margin: 0 0 0.3rem;
+}
+
+.gdt-card .text > p:last-child {
+    margin-bottom: 0;
 }
 
 .gdt-card .card-footer {
-    margin: 1.25rem -1.25rem -1.25rem;
-    padding: 0.75rem 1.25rem;
+    margin: 0.625rem -0.875rem -0.875rem;
+    padding: 0.5rem 0.875rem;
     background: transparent;
     border-top-color: var(--bs-border-color, #dee2e6);
 }
 
 @media (max-width: 575.98px) {
     .gdt-card .card-body {
-        padding: 1rem;
+        padding: 0.75rem;
     }
 
     .gdt-card .card-footer {
-        margin: 1rem -1rem -1rem;
-        padding: 0.75rem 1rem;
+        margin: 0.625rem -0.75rem -0.75rem;
+        padding: 0.5rem 0.75rem;
     }
 }

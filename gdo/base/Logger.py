@@ -89,6 +89,9 @@ class Logger:
 
     @classmethod
     def exception(cls, ex: Exception, msg: str = None):
+        from gdo.base.ErrorDiagnostics import sensitive_exception
+        if sensitive_exception(ex):
+            return
         stack = cls.traceback(ex)
         if msg:
             sys.stderr.write(msg + "\n")

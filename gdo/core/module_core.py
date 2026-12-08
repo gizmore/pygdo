@@ -51,9 +51,11 @@ class module_core(GDO_Module):
         super().__init__()
         self._priority = 1
 
-    def gdo_init(self):
+    def gdo_init_gdts(self):
         Connector.register(Bash)
         Connector.register(Web, False)
+
+    def gdo_init(self):
         Files.create_dir(self.assets_path())
 
     def gdo_subscribe_events(self):

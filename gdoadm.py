@@ -460,8 +460,7 @@ class App:
             raise SystemExit(1)
         # Load declarations and settings without running runtime or install
         # hooks, which may depend on the very columns being migrated.
-        loader.load_module_vars()
-        loader.init_user_settings()
+        loader.init_gdts()
         Installer.migrate_modules(list(modules.values()))
         print("All done!")
 

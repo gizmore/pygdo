@@ -10,7 +10,7 @@ class module_message(GDO_Module):
         super().__init__()
         self._priority = 23
 
-    def gdo_init(self):
+    def gdo_init_gdts(self):
         GDT_Editor.register(EditorHTML)
 
     def gdo_module_config(self) -> list[GDT]:

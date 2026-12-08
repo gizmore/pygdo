@@ -14,6 +14,11 @@ class Cronjob:
 
     @classmethod
     def run(cls, force: bool = False) -> list[str]:
+        from gdo.base.ErrorDiagnostics import purge_error_reports
+        try:
+            purge_error_reports()
+        except OSError:
+            Logger.warning('Could not expire private error reports.')
         cls.FORCE = force
         executed = []
         # A web request usually loads only the routed module.  Cronjobs must

@@ -32,8 +32,10 @@ class Connector:
     def register(cls, klass, is_text: bool = True):
         name = klass.__name__.lower()
         cls.AVAILABLE[name] = klass
-        if is_text:
+        if is_text and name not in cls.TEXT_CONNECTORS:
             cls.TEXT_CONNECTORS.append(name)
+        elif not is_text and name in cls.TEXT_CONNECTORS:
+            cls.TEXT_CONNECTORS.remove(name)
 
     @classmethod
     def get_by_name(cls, name: str):

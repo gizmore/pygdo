@@ -327,6 +327,7 @@ async def app(scope, receive, send):
                 await send({
                     'type': 'http.response.start',
                     'status': 500,
+                    'headers': [(b'cache-control', b'private, no-store')],
                 })
             except Exception as ex3:
                 Logger.exception(ex3)
@@ -339,15 +340,17 @@ async def app(scope, receive, send):
                 Logger.exception(ex4, 'ASGI error handler failed')
             except Exception:
                 pass
-            trace = Logger.traceback(ex4)
+            from gdo.base.WebError import exception_text
+            body = exception_text(ex)
             try:
                 await send({
                     'type': 'http.response.start',
                     'status': 500,
+                    'headers': [(b'cache-control', b'private, no-store')],
                 })
             except Exception as ex2:
                 Logger.exception(ex2)
             await send({
                 'type': 'http.response.body',
-                'body': f"{str(ex)}\n{trace}".encode(),
+                'body': body.encode(),
             })

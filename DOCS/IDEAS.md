@@ -39,9 +39,16 @@ Ideas are invitations to explore, not commitments. Promote an idea to
   Centrally logged exceptions, unhandled CLI/asyncio exceptions and web server
   failures trigger a
   best-effort SMTP notification when `mail.debug = 0`. The notification includes
-  exception type, time, host, PID and stack locations, but deliberately omits
-  exception messages, source lines and local variables, which can contain
-  credentials or private data. Handled exceptions that are never logged are not
+  exception type, time, host, PID, stack locations and sanitized MySQL diagnostics.
+  Exception messages, source lines and raw locals are not mailed. For exceptions
+  with traceback locals, the mail references a private JSON report in
+  `protected/error-reports-<uid>/`. Unapproved local values and SQL literals
+  are masked. Reports expire after two hours and are removed by the core cron
+  or on the next report write by the same OS user. Mail carries
+  `X-PyGDO-Report: exception` and an `Expires` header for mailbox-side rules;
+  headers alone do not delete mail from recipients' inboxes. Known connection and authentication failures are
+  excluded from error mail and the central exception logger.
+  Handled exceptions that are never logged are not
   intercepted. A given exception object is notified at most once per process;
   delivery failures do not produce further error emails or automatic retries.
 - Translation provider interface: start with the keyless Google endpoint, then

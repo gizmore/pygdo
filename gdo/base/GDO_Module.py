@@ -73,6 +73,10 @@ class GDO_Module(WithModuleConfig, GDO):
     def gdo_init(self):
         pass
 
+    def gdo_init_gdts(self):
+        """Register GDT declarations needed for schema generation; no runtime side effects."""
+        pass
+
     def gdo_init_sidebar(self, page: 'GDT_Page'):
         pass
 
@@ -153,6 +157,7 @@ class GDO_Module(WithModuleConfig, GDO):
             self.gdo_subscribe_events()
         if not self._inited:
             self._inited = True
+            self.gdo_init_gdts()
             self.gdo_init()
             if Application.IS_HTTP:
                 self.gdo_load_scripts(Application.get_page())

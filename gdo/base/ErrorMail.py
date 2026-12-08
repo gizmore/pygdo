@@ -1,4 +1,4 @@
-"""Best-effort, opt-in exception notifications without local variables."""
+"""Best-effort exception notices and references to private diagnostics."""
 import os
 import io
 import re
@@ -8,13 +8,14 @@ import ssl
 import sys
 import threading
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import getaddresses, parseaddr
-from urllib.parse import urlsplit
+from email.utils import format_datetime, getaddresses, parseaddr
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
+
+from gdo.base.ErrorDiagnostics import REPORT_AGE, mail_diagnostics, save_error_report, sensitive_exception
 
 _state = threading.local()
 _reported_lock = threading.Lock()
@@ -29,6 +30,8 @@ def install_async_exception_handler(loop):
     def handler(active_loop, context):
         error = context.get('exception')
         if isinstance(error, Exception):
+            if sensitive_exception(error):
+                return
             try:
                 from gdo.base.Logger import Logger
                 Logger.exception(error, 'Unhandled asyncio task exception')
@@ -62,20 +65,16 @@ def safe_stack(error):
 
 
 def request_context():
-    """Return the request path and identity, without query or fragment."""
+    """Return site context without request parameters (including path arguments)."""
     from gdo.base.Application import Application
 
     if not Application.IS_HTTP:
         return 'unavailable', 'unavailable'
     try:
-        env = Application.STORAGE.environ
-        uri = env.get('REQUEST_URI') or env.get('PATH_INFO') or env.get('path') or ''
-        path = urlsplit(uri).path
-        route = re.sub(r'[\x00-\x1f\x7f]', '', path) or '/'
         # Host is configured by the administrator, not taken from a Host header.
         domain = str(Application.domain())
         scheme = Application.PROTOCOL if Application.PROTOCOL in ('http', 'https') else ''
-        url = f'{scheme}://{domain}{route}' if scheme and re.fullmatch(r'[A-Za-z0-9.:-]+', domain) else route
+        url = f'{scheme}://{domain}/' if scheme and re.fullmatch(r'[A-Za-z0-9.:-]+', domain) else 'unavailable'
     except Exception:
         url = 'unavailable'
     try:
@@ -101,6 +100,11 @@ def report_exception(error):
     if not recipients or str(Application.config('mail.debug', '1')) != '0':
         return False
 
+    diagnostics = mail_diagnostics(error)
+    if diagnostics is None:
+        return False
+    summaries, locals_report = diagnostics
+
     # The same exception can be logged at several stack boundaries (for
     # example ASGI plus its error renderer). Attempt at most one email per
     # exception object; never retry via a nested logging failure.
@@ -113,24 +117,35 @@ def report_exception(error):
             # Unusual immutable exception types cannot carry the marker.
             pass
 
-    # Do not include exception messages, source lines, query strings, or locals:
-    # they can contain SQL, credentials, tokens, or private conversation text.
-    stack = safe_stack(error)
-    url, username = request_context()
-    body = (f'Time: {datetime.now(timezone.utc).isoformat()}\n'
-            f'Host: {socket.gethostname()}\nPID: {os.getpid()}\n'
-            f'URL: {url}\nUser: {username}\n'
-            f'Exception: {type(error).__module__}.{type(error).__qualname__}\n'
-            f'Python: {sys.version.split()[0]}\n\nStack (no source or locals):\n{stack}\n')
     try:
         _state.sending = True
         sender = parseaddr(str(Application.config('mail.sender', '')))[1]
         if not sender or '@' not in sender:
             return False
+        stack = safe_stack(error)
+        url, username = request_context()
+        details = '\n'.join(summaries)
+        now = datetime.now(timezone.utc)
+        body = (f'Time: {now.isoformat()}\n'
+                f'Host: {socket.gethostname()}\nPID: {os.getpid()}\n'
+                f'Site: {url}\nUser: {username}\n'
+                f'Exception: {type(error).__module__}.{type(error).__qualname__}\n'
+                f'Python: {sys.version.split()[0]}\n')
+        if details:
+            body += f'Diagnostics:\n{details}\n'
+        if locals_report:
+            try:
+                report_id = save_error_report(stack, summaries, locals_report)
+                body += f'Private report (2h): protected/error-reports-{os.geteuid()}/{report_id}.json\n'
+            except OSError:
+                body += 'Private report unavailable.\n'
+        body += f'\nStack (no source or locals):\n{stack}\n'
         message = EmailMessage()
         message['From'] = sender
         message['To'] = ', '.join(recipients)
         message['Subject'] = f'PyGDO exception: {type(error).__name__}'
+        message['X-PyGDO-Report'] = 'exception'
+        message['Expires'] = format_datetime(now + timedelta(seconds=REPORT_AGE))
         message.set_content(body)
         host = Application.config('mail.host', 'localhost')
         port = int(Application.config('mail.port', 587))

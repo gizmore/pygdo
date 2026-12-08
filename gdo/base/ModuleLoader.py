@@ -176,6 +176,20 @@ class ModuleLoader:
                 if isinstance(gdt, GDT_Field):
                     GDT_UserSetting.register(gdt)
 
+    def init_gdts(self):
+        """Register schema choices and user settings without starting modules."""
+        # An installed but disabled provider may still have stored values in
+        # another module's enum. Import its declarations without enabling it.
+        active = self._enabled
+        try:
+            installed = self.load_modules_db(None)
+        finally:
+            self._enabled = active
+        for module in installed:
+            module.gdo_init_gdts()
+        self.load_module_vars()
+        self.init_user_settings()
+
     def init_modules(self, enabled: bool = True, load_vals: bool = False):
         if load_vals:
             self.load_module_vars()

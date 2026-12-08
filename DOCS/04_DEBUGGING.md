@@ -15,7 +15,19 @@ You can call `.debug()` on a single query to debug only a single query.
 GDO_User.select().debug()
 ```
 
-`GDODBException` shows the full query on an error, for easy and rapid development.
+`GDODBException` retains the full query for operator diagnostics.
+
+## Browser errors
+
+Set `web_traceback` under `[debug]` in `protected/config.toml`:
+
+- `0` (default): show the error summary, without a stack.
+- `1`: show the summary and stack locations, without locals or raw SQL.
+- `2`: show the full traceback and unfiltered locals to authenticated HTTPS
+  administrators. Other viewers get level `1`. Enable this only while
+  debugging: locals may contain credentials, tokens, or request data.
+
+This setting only controls browser output, not logs or error emails.
 
 ## Dog connector flow
 

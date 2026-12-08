@@ -10,7 +10,7 @@ class module_net(GDO_Module):
         super().__init__()
         self._priority = 15
 
-    def gdo_init(self):
+    def gdo_init_gdts(self):
         from gdo.core.Connector import Connector
         from gdo.net.connector.TCP import TCP
         Connector.register(TCP)

@@ -23,7 +23,7 @@
           <%=field.get_content().render(Mode.render_card)%>
         </div>
         <% if field.get_footer().get_fields(): %>
-          <div class="card-footer"><small class="text-muted"><%=field.get_footer().render(Mode.render_html)%></small></div>
+          <div class="card-footer small text-muted"><%=field.get_footer().render(Mode.render_html)%></div>
         <% : %>
       </div>
     </div>

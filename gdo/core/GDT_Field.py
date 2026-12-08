@@ -240,7 +240,8 @@ class GDT_Field(WithHTMLAttributes, WithGDO, WithTooltip, WithIcon, WithError, W
         return self.get_val()
 
     def render_card_label(self) -> str:
-        return self.render_icon(Mode.render_html) + self.render_label()
+        icon = '' if getattr(self, '_icon_name', None) == 'numeric' else self.render_icon(Mode.render_html)
+        return icon + self.render_label()
 
     def render_card(self) -> str:
         return "<p>" + self.render_card_label() + ": "  + (self.render_val() or Render.italic(t('none'))) + '</p>'
