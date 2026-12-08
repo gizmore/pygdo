@@ -16,6 +16,7 @@ from gdo.base.Logger import Logger
 from gdo.base.Method import Method
 from gdo.base.ModuleLoader import ModuleLoader
 from gdo.base.Render import Mode
+from gdo.base.Trans import t
 from gdo.base.Util import (Strings, Files, bytelen, html)
 from gdo.base.method.client_error import client_error
 from gdo.base.method.dir_server import dir_server
@@ -329,8 +330,17 @@ def pygdo_application(environ, start_response):
             elif environ['REQUEST_METHOD'] == 'POST':  # POST PARAMS
                 content_length = int(environ.get('CONTENT_LENGTH', 0))
                 post_data = environ['wsgi.input'].read(content_length)
-                post_data_decoded = post_data.decode()
-                post_variables = parse_qs(post_data_decoded)
+                try:
+                    post_variables = parse_qs(post_data.decode('utf-8'), errors='strict')
+                except UnicodeDecodeError:
+                    response = t('err_post_encoding').encode('utf-8')
+                    start_response('409 Conflict', [
+                        ('Content-Type', 'text/plain; charset=UTF-8'),
+                        ('Cache-Control', 'private, no-store'),
+                        ('Content-Length', str(len(response))),
+                    ])
+                    yield response
+                    return
                 args.add_post_vars(post_variables)
 
             try:

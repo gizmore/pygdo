@@ -8,6 +8,7 @@ msg_backup_mailed = "Backup %s wurde an %s versandt."
 msg_backup_mailed_deleted = "Das Backup wurde an %s versandt und lokal gelöscht."
 
 err_web_param_wrong = "Ein Methodenparameter konnte für Befehl %s nicht geparst werden. Im Kontext '%s'"
+err_post_encoding = "POST-Formulardaten müssen als UTF-8 kodiert sein."
 err_param = "Ungültiger Wert für Parameter %s: %s"
 err_method_connector_not_supported = "Diese Methode funktioniert in diesem Connector nicht."
 err_method_disabled = "Diese Methode ist hier deaktiviert."

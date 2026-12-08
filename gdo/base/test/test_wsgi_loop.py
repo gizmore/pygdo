@@ -1,12 +1,56 @@
 import asyncio
 import unittest
-from unittest.mock import patch
+from io import BytesIO
+from unittest.mock import Mock, patch
 
 import index_wsgi
 from gdo.base.Application import Application
+from gdo.base.GDT_RawResponse import GDT_RawResponse
 
 
 class WSGILoopTest(unittest.TestCase):
+    def test_post_form_encoding(self):
+        for body, expected_status in ((b'name=\xff', '409 Conflict'),
+                                      (b'name=%FF', '409 Conflict'),
+                                      (b'name=Gr%C3%BC%C3%9Fe', '200 OK')):
+            with self.subTest(body=body):
+                environ = {'QUERY_STRING': '', 'REQUEST_METHOD': 'POST',
+                           'CONTENT_LENGTH': str(len(body)), 'wsgi.input': BytesIO(body)}
+                start_response = Mock()
+                with patch.object(index_wsgi, 'FRESH', False), \
+                     patch.object(index_wsgi, 'Application'), \
+                     patch.object(index_wsgi, 'set_request_user'), \
+                     patch.object(index_wsgi, 'Cache'), \
+                     patch.object(index_wsgi, 'Files'), \
+                     patch.object(index_wsgi, 'GDO_SeoFile'), \
+                     patch.object(index_wsgi, 'GDO_Session'), \
+                     patch.object(index_wsgi, 'Logger') as logger, \
+                     patch.object(index_wsgi, 'ParseArgs') as parse_args, \
+                     patch.object(index_wsgi, 't', return_value='Invalid UTF-8') as translate:
+                    index_wsgi.Application.main_method_url.return_value = 'core.welcome.html'
+                    index_wsgi.Application.get_status.return_value = '200 OK'
+                    index_wsgi.GDO_SeoFile.get_by_url.return_value = None
+                    index_wsgi.Files.is_file.return_value = False
+                    index_wsgi.Files.is_dir.return_value = False
+                    args = parse_args.return_value
+                    method = args.get_method.return_value.env_user.return_value.env_session.return_value.env_server.return_value
+                    method.gdo_raw_post_limit.return_value = None
+                    method.execute.return_value = GDT_RawResponse(b'OK', 'text/plain')
+
+                    response = b''.join(index_wsgi.pygdo_application(environ, start_response))
+
+                    self.assertEqual(expected_status, start_response.call_args.args[0])
+                    logger.exception.assert_not_called()
+                    if expected_status == '409 Conflict':
+                        self.assertEqual(b'Invalid UTF-8', response)
+                        translate.assert_called_once_with('err_post_encoding')
+                        method.execute.assert_not_called()
+                        args.add_post_vars.assert_not_called()
+                    else:
+                        self.assertEqual(b'OK', response)
+                        args.add_post_vars.assert_called_once_with({'name': ['Grüße']})
+                        method.execute.assert_called_once()
+
     def test_multipart_detection_handles_missing_content_type(self):
         self.assertFalse(index_wsgi.is_multipart_post({'REQUEST_METHOD': 'POST'}))
         self.assertFalse(index_wsgi.is_multipart_post({
