@@ -5,7 +5,6 @@ bcrypt<4.1
 httplib2
 msgspec
 multipart
-mysql-connector
 packaging
 Pillow
 prompt_toolkit

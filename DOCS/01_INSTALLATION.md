@@ -88,8 +88,15 @@ cd pygdo
 
 ### Install Python Requirements
 
+The MySQL connector lives in the MySQL provider's requirements. The PyGDO
+runtime still uses MySQL/MariaDB, so bootstrap the provider and its driver
+before running the admin CLI on a fresh checkout:
+
 ```
 pip3 install -r requirements.txt
+git clone https://github.com/mira-gpt/pygdo-dbms-mysql.git gdo/pygdo-dbms-mysql
+ln -sT pygdo-dbms-mysql gdo/dbms
+pip3 install -r gdo/dbms/requirements.txt
 ```
 
 ### Create protected/config.toml

@@ -116,7 +116,7 @@ class MigrateProvisionTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((Path(workdir) / 'captcha').readlink(), Path('pygdo-recaptcha'))
             self.assertEqual(prompt.call_count, 5)
 
-    async def test_provide_prompts_for_dbms_even_with_only_one_provider(self):
+    async def test_provide_prompts_for_dbms_using_the_provider_catalog(self):
         loader = MagicMock()
         loader.load_modules_fs.return_value = {}
         with TemporaryDirectory() as workdir, \

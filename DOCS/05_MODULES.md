@@ -26,7 +26,8 @@ Switching does not install dependencies or migrate the database.
 The provider is exposed as `gdo/dbms`.
 
 - [pygdo-dbms-mysql](https://github.com/mira-gpt/pygdo-dbms-mysql)
-- SQLite and PostgreSQL are planned, but are not yet selectable.
+- [pygdo-dbms-sqlite](https://github.com/mira-gpt/pygdo-dbms-sqlite) (schema draft; selecting it does not switch the runtime)
+- [pygdo-dbms-postgres](https://github.com/mira-gpt/pygdo-dbms-postgres) (schema draft; selecting it does not switch the runtime)
 
 ### PyGDO Captcha Modules
 

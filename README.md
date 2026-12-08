@@ -20,6 +20,9 @@ but it boils down to:
 git clone https://github.com/gizmore/pygdo
 cd pygdo
 pip3 install -r requirements.txt
+git clone https://github.com/mira-gpt/pygdo-dbms-mysql.git gdo/pygdo-dbms-mysql
+ln -sT pygdo-dbms-mysql gdo/dbms
+pip3 install -r gdo/dbms/requirements.txt
 ./gdo_adm.sh configure
 nano protected/config.php
 ./gdo_adm.sh database --mysql -x > sudo mysql  # To create a database
