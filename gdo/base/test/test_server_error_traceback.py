@@ -55,21 +55,24 @@ class TestServerErrorTraceback(unittest.TestCase):
         self.assertNotIn('test-synthetic-only', text)
         self.assertNotIn('local_value', text)
 
-    def test_level_two_displays_unfiltered_locals_only_to_https_admin(self):
-        user = MagicMock()
-        user.is_system.return_value = False
-        for authenticated, admin, scheme, show_locals in (
-                (True, True, 'https', True), (True, False, 'https', False),
-                (False, True, 'https', False), (True, True, 'http', False)):
-            with self.subTest(authenticated=authenticated, admin=admin, scheme=scheme), \
-                    patch.object(Application, 'config', return_value='2'), \
-                    patch.object(Application, 'get_current_user', return_value=user), \
-                    patch.object(Application, 'environ', side_effect={'wsgi.url_scheme': scheme}.get):
-                user.is_authenticated.return_value = authenticated
-                user.is_admin.return_value = admin
+    def test_level_two_displays_locals_only_for_direct_local_development(self):
+        local = {'REMOTE_ADDR': '127.0.0.1', 'SERVER_NAME': 'localhost', 'HTTP_HOST': 'localhost:8000'}
+        for label, env, overrides, show_locals in (
+                ('loopback', 'dev', {}, True),
+                ('IPv6', 'dev', {'REMOTE_ADDR': '::1', 'SERVER_NAME': '::1', 'HTTP_HOST': '[::1]:8000'}, True),
+                ('remote', 'dev', {'REMOTE_ADDR': '192.0.2.10'}, False),
+                ('public host', 'dev', {'HTTP_HOST': 'mogwai.mira-gpt.org'}, False),
+                ('public vhost', 'dev', {'SERVER_NAME': 'mogwai.mira-gpt.org'}, False),
+                ('forwarded', 'dev', {'HTTP_FORWARDED': 'for=192.0.2.10'}, False),
+                ('production', 'prod', {}, False)):
+            config = {'core.env': env, 'debug.web_traceback': '2'}
+            with self.subTest(label=label), \
+                    patch.object(Application, 'config', side_effect=config.get), \
+                    patch.object(Application, 'environ', side_effect=(local | overrides).get):
                 try:
                     self.db_error()
                 except GDODBException as error:
                     text = exception_text(error)
+                self.assertIn('in db_error', text)
                 self.assertEqual(show_locals, 'test-synthetic-only' in text)
                 self.assertEqual(show_locals, 'local_value =' in text)

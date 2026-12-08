@@ -1,6 +1,8 @@
 """Browser-only exception presentation; never write rendered locals to logs."""
 import io
+import ipaddress
 import re
+from urllib.parse import urlsplit
 
 from mysql.connector.errors import Error as MySQLError
 from rich.console import Console
@@ -12,20 +14,27 @@ from gdo.base.ErrorMail import safe_stack
 from gdo.base.Exceptions import GDOError, GDODBException
 
 
+def _local_development_request():
+    if Application.config('core.env', '') != 'dev':
+        return False
+    try:
+        env = Application.environ
+        local_names = {'localhost', '127.0.0.1', '::1'}
+        if any(env(header) for header in ('HTTP_FORWARDED', 'HTTP_X_FORWARDED_FOR',
+                                          'HTTP_X_FORWARDED_HOST', 'HTTP_X_REAL_IP')):
+            return False
+        host = urlsplit('//' + env('HTTP_HOST', '')).hostname
+        return (ipaddress.ip_address(env('REMOTE_ADDR')).is_loopback
+                and env('SERVER_NAME', '').lower() in local_names and host in local_names)
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def traceback_level():
     setting = str(Application.config('debug.web_traceback', '0'))
-    if setting != '2':
-        return int(setting == '1')
-    try:
-        user = Application.get_current_user()
-        scheme = (Application.environ('scheme') or Application.environ('wsgi.url_scheme')
-                  or Application.environ('REQUEST_SCHEME'))
-        if (scheme == 'https' and user and user.is_authenticated()
-                and not user.is_system() and user.is_admin()):
-            return 2
-    except Exception:
-        pass
-    return 1
+    if setting == '2':
+        return 2 if _local_development_request() else 1
+    return int(setting == '1')
 
 
 def _public_summary(error):
@@ -46,7 +55,7 @@ def _public_summary(error):
 
 
 def exception_text(error):
-    """0: summary, 1: summary + stack locations, 2: full admin traceback."""
+    """0: summary, 1: stack without locals, 2: full trace for local development."""
     level = traceback_level()
     if level == 2:
         output = io.StringIO()

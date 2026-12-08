@@ -41,7 +41,7 @@ class Config:
             GDT_Select('i18n.iso').choices({'en': 'English', 'de': 'Deutsch'}).initial('en'),
             GDT_Section().title_raw('Debug'),
             cls.data_int('debug.db', 0, 'Global DB Debug. 0=off, 1=query, 2=stacktrace'),
-            cls.data_int('debug.web_traceback', 0, 'Browser errors: 0=summary, 1=stack, 2=full traceback for HTTPS admins.').min(0).max(2),
+            cls.data_int('debug.web_traceback', 0, 'Browser errors: 0=summary, 1=stack, 2=stack with locals on direct localhost requests in dev mode.').min(0).max(2),
             cls.data_int('debug.json', 0, 'Enable pretty JSON encoding? 0/1').min(0).max(1),
             cls.data_int('debug.events', 0, 'Debug events? 0/1').min(0).max(1),
             cls.data_int('debug.gdt', 0, 'Debug-log GDT allocations. 0-Off, 1-Classnames, 2-WithStacktrace').min(0).max(2),
