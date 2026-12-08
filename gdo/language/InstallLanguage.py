@@ -36,7 +36,7 @@ class InstallLanguage:
         ['Kurdish', 'Kurdî / کوردی', 'kur', 'ku', False],
         ['Irish', 'Gaeilge', 'iri', 'ga', False],
         ['Hebrew', 'עִבְרִית / \'Ivrit', 'heb', 'he', False],
-        ['Italian', 'Italiano', 'ita', 'it', False],
+        ['Italian', 'Italiano', 'ita', 'it', True],
         ['Japanese', '日本語 / Nihongo', 'jap', 'ja', False],
         ['Korean', '한국어 / 조선말', 'kor', 'ko', False],
         ['Latvian', 'latviešu valoda', 'lat', 'lv', False],
