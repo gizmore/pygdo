@@ -85,7 +85,8 @@ class Cronjob:
                 'SUN': '7',
             }
         )
-        att = Time.get_date(timestamp,'i H j m N').split()
+        dt = Time.get_datetime(timestamp)
+        att = (dt.minute, dt.hour, dt.day, dt.month, dt.isoweekday())
         matches = 0
         for i, a in enumerate(at.split()):
             aa = a.split(',')
@@ -94,17 +95,16 @@ class Cronjob:
                     matches += 1
                     break
                 if '-' in aaa:
-                    aaa = map(int, aaa.split('-'))
-                    for j in range(aaa[0], aaa[1] + 1):
-                        if att[i] == str(j):
-                            matches += 1
-                            break
+                    start, end = map(int, aaa.split('-'))
+                    if start <= att[i] <= end:
+                        matches += 1
+                        break
                 elif aaa.startswith('/'):
                     aaa = int(aaa[1:])
                     if int(att[i]) % aaa == 0:
                         matches += 1
                         break
-                elif att[i] == aaa:
+                elif aaa.isdecimal() and att[i] == int(aaa):
                     matches += 1
                     break
         return matches == 5
