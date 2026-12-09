@@ -1,0 +1,97 @@
+import unittest
+from unittest.mock import MagicMock, Mock, patch
+
+from gdo.base.Cache import Cache
+from gdo.core.WebAlerts import WebAlerts
+from gdo.core.method.web_heartbeat import web_heartbeat
+
+
+def account():
+    user = Mock()
+    user.get_id.return_value = '042'
+    user.get_effective_user.return_value = user
+    user.get_mail.return_value = None
+    return user
+
+
+class WebAlertsTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.user = account()
+        self.redis = Mock()
+        self.redis.exists.return_value = 0
+        cm = self.redis.pipeline.return_value = MagicMock()
+        self.pipe = cm.__enter__.return_value
+        self.pipe.rpush.return_value = self.pipe.ltrim.return_value = self.pipe
+        self.pipe.expire.return_value = self.pipe.set.return_value = self.pipe
+        self.pipe.lpop.return_value = self.pipe
+        self.online, self.pending = 'web:alerts:user:42:online', 'web:alerts:user:42:pending'
+        self.enterContext(patch.object(Cache, 'RCACHE', self.redis))
+        self.mail = self.enterContext(patch('gdo.mail.Mail.Mail.from_bot'))
+        self.mail_send = self.mail.return_value.subject.return_value.body.return_value.send_to_user
+
+    def test_online_posts_to_numeric_queue_without_email(self):
+        self.redis.exists.return_value = 1
+        self.user.get_mail.return_value = 'confirmed@example.test'
+        WebAlerts.send(self.user, 'Hello')
+        self.redis.exists.assert_called_once_with(self.online)
+        self.mail.assert_not_called()
+        self.pipe.rpush.assert_called_once_with(self.pending, 'Hello')
+        self.pipe.ltrim.assert_called_once_with(self.pending, -50, -1)
+        self.pipe.expire.assert_called_once_with(self.pending, 7 * 86400)
+
+    def test_offline_with_confirmed_mail_does_not_leave_a_redis_copy(self):
+        self.user.get_mail.return_value = 'confirmed@example.test'
+        self.mail_send.return_value = True
+        WebAlerts.send(self.user, '<hello>')
+        self.mail_send.assert_called_once_with(self.user, allow_debug=False)
+        self.mail.return_value.subject.return_value.body.assert_called_once_with('&lt;hello&gt;')
+        self.redis.pipeline.assert_not_called()
+
+    def test_missing_email_or_mail_failure_queues_for_later(self):
+        WebAlerts.send(self.user, 'No address')
+        self.mail.assert_not_called()
+        self.pipe.rpush.assert_called_once_with(self.pending, 'No address')
+        self.user.get_mail.return_value = 'confirmed@example.test'
+        self.mail_send.side_effect = OSError('SMTP unavailable')
+        with patch('gdo.core.WebAlerts.Logger.warning'):
+            WebAlerts.send(self.user, 'Retry in browser')
+        self.pipe.rpush.assert_called_with(self.pending, 'Retry in browser')
+
+    def test_poll_refreshes_presence_and_pops_one_message(self):
+        self.pipe.execute.return_value = [True, 'Quäk'.encode()]
+        self.assertEqual('Quäk', WebAlerts.poll(self.user))
+        self.pipe.set.assert_called_once_with(self.online, '1', ex=45)
+        self.pipe.lpop.assert_called_once_with(self.pending)
+
+    async def test_only_same_origin_posts_publish_requested_topics(self):
+        from gdo.base.Events import Events
+
+        endpoint = web_heartbeat.__new__(web_heartbeat)
+        endpoint.param_val = Mock(return_value='alerts,online,online')
+        with (patch('gdo.core.method.web_heartbeat.Application') as app,
+              patch('gdo.core.method.web_heartbeat.GDO_User.current', return_value=self.user),
+              patch.object(WebAlerts, 'poll', return_value='Hello') as poll):
+            app.EVENTS = Events()
+            app.EVENTS.subscribe('web_heartbeat', WebAlerts.on_web_heartbeat)
+
+            async def online(user, topics, data):
+                self.assertIs(user, self.user)
+                self.assertEqual({'alerts', 'online'}, topics)
+                data['online'] = {'users': 2}
+
+            app.EVENTS.subscribe('web_heartbeat', online)
+            for method, headers in (
+                ('GET', {'HTTP_X_PYGDO_HEARTBEAT': '1'}),
+                ('POST', {}),
+                ('POST', {'HTTP_X_PYGDO_HEARTBEAT': '1', 'HTTP_SEC_FETCH_SITE': 'cross-site'}),
+            ):
+                app.get_request_method.return_value = method
+                app.get_client_header.side_effect = headers.get
+                self.assertEqual({}, (await endpoint.gdo_execute()).render_json())
+            app.get_client_header.side_effect = {'x-pygdo-heartbeat': '1', 'sec-fetch-site': 'same-origin'}.get
+            self.user.is_authenticated.return_value = False
+            self.assertEqual({'online': {'users': 2}}, (await endpoint.gdo_execute()).render_json())
+            poll.assert_not_called()
+            self.user.is_authenticated.return_value = True
+            self.assertEqual({'online': {'users': 2}, 'alerts': 'Hello'}, (await endpoint.gdo_execute()).render_json())
+            poll.assert_called_once_with(self.user)

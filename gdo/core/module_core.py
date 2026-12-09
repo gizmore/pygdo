@@ -3,6 +3,7 @@ import types
 from datetime import datetime
 
 from gdo.base.Application import Application
+from gdo.base.Cache import Cache
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.GDT import GDT
 from gdo.base.GDO import GDO
@@ -33,6 +34,7 @@ from gdo.core.GDT_TemplateHTML import GDT_TemplateHTML
 from gdo.core.GDT_UInt import GDT_UInt
 from gdo.core.GDT_User import GDT_User
 from gdo.core.InstallCore import InstallCore
+from gdo.core.WebAlerts import WebAlerts
 from gdo.core.connector.Bash import Bash
 from gdo.core.connector.Web import Web
 from gdo.date.Time import Time
@@ -60,6 +62,7 @@ class module_core(GDO_Module):
 
     def gdo_subscribe_events(self):
         self.subscribe('clear_cache', self.on_cc)
+        self.subscribe('web_heartbeat', WebAlerts.on_web_heartbeat)
 
     async def on_cc(self):
         if hasattr(GDO_User, 'SYSTEM'):
@@ -177,6 +180,7 @@ class module_core(GDO_Module):
     def gdo_load_scripts(self, page):
         self.add_js('js/sprintf.js')
         self.add_js('js/pygdo.js')
+        self.add_js('js/pygdo-heartbeat.js')
         self.add_css('css/pygdo.css')
         self.add_css('css/pygdo-colors.css')
 
@@ -184,7 +188,10 @@ class module_core(GDO_Module):
         self.add_js_inline("window.gdo.config = " + msgspec.json.encode(self.get_core_js()).decode() + ";")
 
     def get_core_js(self):
+        user = GDO_User.current()
         return {
-            'user': GDO_User.current().render_json(),
+            'user': user.render_json(),
             'webroot': str(Application.config('core.web_root')),
+            'webHeartbeat': self.href('web_heartbeat', format='json'),
+            'webAlerts': Cache.RCACHE is not None and user.is_member() and user.is_authenticated(),
         }

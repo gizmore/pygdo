@@ -1,4 +1,4 @@
-from gdo.base.Render import Mode
+from gdo.base.Render import Mode, Render
 from gdo.base.Trans import t
 from gdo.core.Connector import Connector
 from gdo.core.GDO_Channel import GDO_Channel
@@ -32,3 +32,9 @@ class Web(Connector):
     async def gdo_connect(self) -> bool:
         self._connected = True
         return True
+
+    async def gdo_send_to_user(self, msg, notice: bool = False):
+        from gdo.core.WebAlerts import WebAlerts
+
+        text = Render.convert_text(msg._result, msg._result_mode, Mode.render_txt)
+        WebAlerts.send(msg._env_user, text)
