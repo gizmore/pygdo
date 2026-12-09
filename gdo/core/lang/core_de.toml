@@ -1,2 +1,4 @@
 created = "Erstellt am"
 creator = "Erstellt von"
+web_heartbeat_interval = "Browser-Heartbeat-Intervall"
+tt_web_heartbeat_interval = "Wie oft ein sichtbarer Browser-Tab nach Updates fragt. Module können seltener aktualisieren."

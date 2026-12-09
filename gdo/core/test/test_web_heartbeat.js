@@ -10,7 +10,7 @@ test('one scheduler batches due topics, retains their cadence and stops in hidde
     const calls = [];
     const read = [];
     const window = {
-        gdo: {config: {webHeartbeat: '/core.web_heartbeat.json', webAlerts: true}},
+        gdo: {config: {webHeartbeat: '/core.web_heartbeat.json', webHeartbeatMs: 12000, webAlerts: true}},
         alert: (value) => read.push(value),
         setTimeout(callback, interval) { timer = {callback, interval}; return 1; },
         clearTimeout() { timer = null; },
@@ -28,17 +28,17 @@ test('one scheduler batches due topics, retains their cadence and stops in hidde
     });
     const heartbeat = window.gdo.heartbeat;
     heartbeat.gdo_init();
-    heartbeat.subscribe('online', 10000, (value) => read.push(value));
+    heartbeat.subscribe('online', 20000, (value) => read.push(value));
     heartbeat.subscribe('too_fast', 499, () => assert.fail('invalid subscription'));
     assert.equal(timer.interval, 0);
     await timer.callback();
-    assert.equal(timer.interval, 10000);
-    now = 10000;
+    assert.equal(timer.interval, 12000);
+    now = 12000;
     await timer.callback();
-    now = 20000;
+    now = 24000;
     await timer.callback();
-    assert.deepEqual(calls, ['alerts,online', 'online', 'alerts,online']);
-    assert.deepEqual(read, ['Quack', 2, 2, 'Quack', 2]);
+    assert.deepEqual(calls, ['alerts,online', 'alerts', 'alerts,online']);
+    assert.deepEqual(read, ['Quack', 2, 'Quack', 'Quack', 2]);
     document.hidden = true;
     visibility();
     assert.equal(timer, null);

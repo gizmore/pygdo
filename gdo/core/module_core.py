@@ -39,6 +39,7 @@ from gdo.core.connector.Bash import Bash
 from gdo.core.connector.Web import Web
 from gdo.date.Time import Time
 from gdo.date.GDT_DateTime import GDT_DateTime
+from gdo.date.GDT_Duration import GDT_Duration
 from gdo.date.GDT_Timestamp import GDT_Timestamp
 import msgspec.json
 
@@ -99,6 +100,7 @@ class module_core(GDO_Module):
             GDT_Bool('send_404_mails').initial('1'),
             GDT_Bool('allow_gdo_assets').initial('0'),
             GDT_Bool('owner_repl_allmighty').not_null().initial('0'),
+            GDT_Duration('web_heartbeat_interval').not_null().min(1).max(30).initial('15s'),
             GDT_Enum('ipc_dog_mode').choices({
                 'redis': 'Redis queue',
                 'signal': 'Unix signal',
@@ -193,5 +195,6 @@ class module_core(GDO_Module):
             'user': user.render_json(),
             'webroot': str(Application.config('core.web_root')),
             'webHeartbeat': self.href('web_heartbeat', format='json'),
+            'webHeartbeatMs': round(self.get_config_value('web_heartbeat_interval') * 1000),
             'webAlerts': Cache.RCACHE is not None and user.is_member() and user.is_authenticated(),
         }

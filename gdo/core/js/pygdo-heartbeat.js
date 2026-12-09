@@ -10,12 +10,17 @@ window.gdo.heartbeat = {
     gdo_init() {
         this.ready = true;
         if (window.gdo.config?.webAlerts) {
-            this.subscribe('alerts', 15000, (message) => {
+            this.subscribe('alerts', this.interval(), (message) => {
                 if (typeof message === 'string') window.alert(message);
             });
         }
         document.addEventListener('visibilitychange', () => this.schedule());
         this.schedule();
+    },
+
+    interval() {
+        const configured = window.gdo.config?.webHeartbeatMs;
+        return Number.isFinite(configured) && configured >= 1000 && configured <= 30000 ? configured : 15000;
     },
 
     subscribe(name, interval, receive) {
@@ -38,7 +43,7 @@ window.gdo.heartbeat = {
         if (this.pending || document.hidden || !url) return;
         const now = performance.now();
         const topics = Array.from(this.topics);
-        this.nextBeat = now + Math.min(...topics.map(([, topic]) => topic.interval));
+        this.nextBeat = now + this.interval();
         const due = topics.filter(([, topic]) => topic.due <= now);
         if (!due.length) return this.schedule();
         this.pending = true;

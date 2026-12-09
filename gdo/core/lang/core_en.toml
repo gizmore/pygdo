@@ -5,6 +5,8 @@ help_bash_connector = "Simply use an SSH terminal. (probably not public)"
 sitename = "PyGDO"
 sitedesc = "A default PyGDO chat system website frontend."
 serv_tls_client_check = "Check IRC TLS certificate"
+web_heartbeat_interval = "Browser heartbeat interval"
+tt_web_heartbeat_interval = "How often a visible browser tab checks for updates. Modules may request updates less often."
 
 ##############
 ### Errors ###

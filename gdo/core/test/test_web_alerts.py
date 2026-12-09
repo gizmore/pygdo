@@ -4,6 +4,8 @@ from unittest.mock import MagicMock, Mock, patch
 from gdo.base.Cache import Cache
 from gdo.core.WebAlerts import WebAlerts
 from gdo.core.method.web_heartbeat import web_heartbeat
+from gdo.core.module_core import module_core
+from gdo.date.GDT_Duration import GDT_Duration
 
 
 def account():
@@ -28,6 +30,20 @@ class WebAlertsTest(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(Cache, 'RCACHE', self.redis))
         self.mail = self.enterContext(patch('gdo.mail.Mail.Mail.from_bot'))
         self.mail_send = self.mail.return_value.subject.return_value.body.return_value.send_to_user
+
+    def test_core_config_exports_heartbeat_duration_in_milliseconds(self):
+        core = module_core()
+        with patch('gdo.base.Application.Application.get_mode', return_value=None):
+            config = {field.get_name(): field for field in core.gdo_module_config()}
+        field = config['web_heartbeat_interval']
+        self.assertIsInstance(field, GDT_Duration)
+        self.assertEqual('15s', field.get_initial())
+        with (patch('gdo.core.module_core.GDO_User.current', return_value=self.user),
+              patch.object(core, 'get_config_value', return_value=7.5) as setting,
+              patch.object(core, 'href', return_value='/core.web_heartbeat.json'),
+              patch('gdo.core.module_core.Application.config', return_value='/')):
+            self.assertEqual(7500, core.get_core_js()['webHeartbeatMs'])
+            setting.assert_called_once_with('web_heartbeat_interval')
 
     def test_online_posts_to_numeric_queue_without_email(self):
         self.redis.exists.return_value = 1
