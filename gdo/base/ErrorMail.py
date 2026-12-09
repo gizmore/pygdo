@@ -2,7 +2,6 @@
 import os
 import io
 import re
-import smtplib
 import socket
 import ssl
 import sys
@@ -16,6 +15,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from gdo.base.ErrorDiagnostics import REPORT_AGE, mail_diagnostics, save_error_report, sensitive_exception
+from gdo.base.SMTP import connect_smtp
 
 _state = threading.local()
 _reported_lock = threading.Lock()
@@ -149,7 +149,7 @@ def report_exception(error):
         message.set_content(body)
         host = Application.config('mail.host', 'localhost')
         port = int(Application.config('mail.port', 587))
-        with smtplib.SMTP(host, port, timeout=5) as server:
+        with connect_smtp(host, port, timeout=5) as server:
             if str(Application.config('mail.tls', '1')) == '1':
                 server.starttls(context=ssl.create_default_context())
             login = Application.config('mail.user', '')

@@ -213,6 +213,12 @@ class Application:
         return default
 
     @classmethod
+    def use_ipv6(cls) -> bool:
+        # An explicit TOML false or integer zero must not fall through to the default.
+        value = Arrays.walk(cls.CONFIG, 'core.use_ipv6')
+        return str(value).strip().lower() not in ('0', 'false', 'off', 'no')
+
+    @classmethod
     def storage(cls, key: str, default: any = None) -> any:
         if hasattr(cls.STORAGE, key):
             return cls.STORAGE.__getattribute__(key)

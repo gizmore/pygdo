@@ -35,6 +35,8 @@ class Config:
             cls.data_int('core.port', 80, 'Plaintext HTTP port.').min(0).max(65535),
             cls.data_int('core.port_tls', 443, "Encrypted HTTPS port.").min(0).max(65535),
             cls.data_int('core.force_tls', 0, "Redirect every HTTP to HTTPS? 0/1").min(0).max(1),
+            cls.data_int('core.use_ipv6', 1, 'Allow IPv6 for SMTP? 0/1').min(0).max(1)
+            .initial('1' if Application.use_ipv6() else '0'),
             cls.data_int('core.processes', 8, 'Number of webserver processes. Needed to coordinate IPC events.').min(1).max(256),
             cls.data_int('core.pypp', 0, 'Enable pypp preprocessor? 0/1').min(0).max(1),
             GDT_Section().title_raw('Locales'),

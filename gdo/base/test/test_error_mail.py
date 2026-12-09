@@ -24,7 +24,7 @@ class ErrorMailTest(unittest.TestCase):
         for value in ('', '   ', None):
             with self.subTest(value=value), \
                     patch.object(Application, 'config', side_effect=self.config(**{'mail.errors_to': value})), \
-                    patch('gdo.base.ErrorMail.smtplib.SMTP') as smtp:
+                    patch('gdo.base.ErrorMail.connect_smtp') as smtp:
                 self.assertFalse(report_exception(ValueError('secret')))
                 smtp.assert_not_called()
 
@@ -35,7 +35,7 @@ class ErrorMailTest(unittest.TestCase):
             with patch.object(Application, 'config', side_effect=self.config()), \
                     patch('gdo.base.ErrorMail.request_context', return_value=('https://example.test/', 'Mira')), \
                     patch('gdo.base.ErrorMail.save_error_report', return_value='report-id') as save, \
-                    patch('gdo.base.ErrorMail.smtplib.SMTP') as smtp:
+                    patch('gdo.base.ErrorMail.connect_smtp') as smtp:
                 self.assertTrue(report_exception(error))
         client = smtp.return_value.__enter__.return_value
         message = client.send_message.call_args.args[0]
@@ -79,7 +79,7 @@ class ErrorMailTest(unittest.TestCase):
                 raise RuntimeError('wrapper') from None
         except RuntimeError as error:
             with patch.object(Application, 'config', side_effect=self.config()), \
-                    patch('gdo.base.ErrorMail.smtplib.SMTP') as smtp, \
+                    patch('gdo.base.ErrorMail.connect_smtp') as smtp, \
                     patch.object(Logger, 'write') as write, \
                     patch('gdo.base.Logger.sys.stderr') as stderr:
                 self.assertFalse(report_exception(error))
@@ -157,13 +157,13 @@ class ErrorMailTest(unittest.TestCase):
     def test_debug_and_header_injection_do_not_send(self):
         for values in ({'mail.debug': '1'}, {'mail.errors_to': 'x@example.test\nBcc: evil@example.test'}):
             with self.subTest(values=values), patch.object(Application, 'config', side_effect=self.config(**values)), \
-                    patch('gdo.base.ErrorMail.smtplib.SMTP') as smtp:
+                    patch('gdo.base.ErrorMail.connect_smtp') as smtp:
                 self.assertFalse(report_exception(ValueError('x')))
                 smtp.assert_not_called()
 
     def test_mail_failure_does_not_propagate(self):
         with patch.object(Application, 'config', side_effect=self.config()), \
-                patch('gdo.base.ErrorMail.smtplib.SMTP', side_effect=OSError('secret')), \
+                patch('gdo.base.ErrorMail.connect_smtp', side_effect=OSError('secret')), \
                 patch('gdo.base.ErrorMail.sys.stderr') as stderr:
             self.assertFalse(report_exception(ValueError('x')))
         self.assertNotIn('secret', str(stderr.write.call_args))
@@ -180,7 +180,7 @@ class ErrorMailTest(unittest.TestCase):
     def test_same_exception_is_reported_at_most_once(self):
         error = ValueError('test')
         with patch.object(Application, 'config', side_effect=self.config()), \
-                patch('gdo.base.ErrorMail.smtplib.SMTP') as smtp:
+                patch('gdo.base.ErrorMail.connect_smtp') as smtp:
             self.assertTrue(report_exception(error))
             self.assertFalse(report_exception(error))
         smtp.assert_called_once()

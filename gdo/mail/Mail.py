@@ -1,5 +1,4 @@
 import pickle
-import smtplib
 import imaplib
 from email.utils import parseaddr
 from pathlib import Path
@@ -10,6 +9,7 @@ from email.mime.text import MIMEText
 
 from gdo.base.Application import Application
 from gdo.base.Logger import Logger
+from gdo.base.SMTP import connect_smtp
 from gdo.base.Util import Strings
 from gdo.core.GDO_User import GDO_User
 from gdo.core.GDT_Template import tpl
@@ -159,8 +159,6 @@ class Mail:
     def really_send_mail(self):
         port = int(Application.config('mail.port'))
         smtp_server = Application.config('mail.host')
-        login = Application.config('mail.user')
-        password = Application.config('mail.pass')
 
         # SMTP's envelope sender must be an address, not the display-formatted
         # value used for the visible From header (e.g. "Dog, PyGDO <…>").
@@ -169,10 +167,10 @@ class Mail:
         message = self.build_message()
 
         # Send the email
-        with smtplib.SMTP(smtp_server, port) as server:
+        with connect_smtp(smtp_server, port) as server:
             if Application.config('mail.tls', '1') == '1':
                 server.starttls()
-            server.login(login, password)
+            server.login(Application.config('mail.user'), Application.config('mail.pass'))
             server.sendmail(sender_email, receiver_email, message.as_string())
 
         try:
