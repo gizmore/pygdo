@@ -1,5 +1,6 @@
 "use strict";
-window.gdo = {
+window.gdo ??= {};
+Object.assign(window.gdo, {
 
     lang: {},
 
@@ -51,6 +52,6 @@ window.gdo = {
             window.gdo.lang = JSON.parse(text).data;
         });
     },
-};
+});
 
 window.gdo.init();
