@@ -2,6 +2,9 @@
 result = method.get_table_result()
 page_menu_html = method.get_page_menu().render_html() if method.gdo_render_pagination() else ''
 %>
+<% if method.gdo_searched(): %>
+<%=method.table_search_form().render_html()%>
+<% : %>
 <% if method.gdo_render_pagination_top(): %>
 <%=page_menu_html%>
 <% : %>

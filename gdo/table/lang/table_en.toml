@@ -1,6 +1,7 @@
 module_table = "Tables"
 
-info_search = "You can search the table globally here."
+info_search = "Search all results."
 search = 'Search'
 btn_clear_table_filters = 'Clear filters and search'
+btn_clear_table_search = 'Clear search'
 page_no_of = "page %d of %d"

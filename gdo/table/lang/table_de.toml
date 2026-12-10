@@ -1,5 +1,6 @@
 module_table = "Tabellen"
-info_search = "Hier kannst du die gesamte Tabelle durchsuchen."
+info_search = "Alle Ergebnisse durchsuchen."
 search = "Suchen"
 btn_clear_table_filters = "Filter und Suche zurücksetzen"
+btn_clear_table_search = "Suche zurücksetzen"
 page_no_of = "Seite %d von %d"

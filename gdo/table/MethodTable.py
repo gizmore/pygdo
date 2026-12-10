@@ -1,8 +1,10 @@
 import functools
 from functools import lru_cache
+from html import escape
 from typing import Iterator
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from gdo.base.Application import Application
 from gdo.base.Exceptions import GDOException
 from gdo.base.GDO import GDO
 from gdo.base.GDOSorter import GDOSorter
@@ -11,6 +13,9 @@ from gdo.base.Render import Mode, Render
 from gdo.base.Result import Result
 from gdo.base.Util import module_config_value
 from gdo.core.WithGDO import WithGDO
+from gdo.form.GDT_Form import GDT_Form
+from gdo.form.GDT_Hidden import GDT_Hidden
+from gdo.form.GDT_Submit import GDT_Submit
 from gdo.form.MethodForm import MethodForm
 from gdo.message.GDT_HTML import GDT_HTML
 from gdo.table.GDT_PageMenu import GDT_PageMenu
@@ -20,6 +25,7 @@ from gdo.table.GDT_Order import GDT_Order
 from gdo.table.GDT_PageNum import GDT_PageNum
 from gdo.table.GDT_Search import GDT_Search
 from gdo.table.GDT_Table import GDT_Table, TableMode
+from gdo.ui.GDT_Link import GDT_Link
 
 
 class MethodTable(WithGDO, MethodForm):
@@ -71,11 +77,11 @@ class MethodTable(WithGDO, MethodForm):
 
     def table_reset_href(self) -> str:
         """Return the form URL without this table's state parameters."""
-        href = self.get_form().get_href()
+        href = Application.current_href()
         parts = urlsplit(href)
         table_parameters = {
             self.gdo_paginate_name(), self.gdo_order_name(),
-            self.gdo_filter_name(), self.gdo_search_name(),
+            self.gdo_filter_name(), self.gdo_search_name(), 'submit',
         }
         query = [
             (key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
@@ -85,6 +91,23 @@ class MethodTable(WithGDO, MethodForm):
             parts.scheme, parts.netloc, parts.path,
             urlencode(query, doseq=True), parts.fragment,
         ))
+
+    def table_search_form(self) -> GDT_Form:
+        reset = self.table_reset_href()
+        parts = urlsplit(reset)
+        action = urlunsplit(parts._replace(query=''))
+        search = self.table_search_field()
+        form = GDT_Form().slim().get().href(action).text('info_search')
+        # A browser's GET form replaces the action query string on submit.
+        for key, value in parse_qsl(parts.query, keep_blank_values=True):
+            form.add_field(GDT_Hidden(escape(key)).val(value))
+        form.add_field(search)
+        form.actions().add_field(GDT_Submit().text('search'))
+        filtered = self.gdo_filtered()
+        if filtered or search.get_val():
+            label = 'btn_clear_table_filters' if filtered else 'btn_clear_table_search'
+            form.actions().add_field(GDT_Link().href(reset).text(label))
+        return form
 
     def table_paginate_field(self) -> GDT_PageNum:
         return self.parameter(self.gdo_paginate_name())

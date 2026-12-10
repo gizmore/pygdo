@@ -9,6 +9,8 @@ from gdo.base.Render import Mode
 from gdo.core.GDT_Field import GDT_Field
 from gdo.table.GDT_PageMenu import GDT_PageMenu
 from gdo.core.GDT_Template import Templite
+from gdo.table.GDT_Search import GDT_Search
+from gdo.table.MethodTable import MethodTable
 from gdo.ui.GDT_Icon import GDT_Icon
 
 
@@ -48,11 +50,28 @@ class PageMenuTest(unittest.TestCase):
         method.get_table_result.return_value = ['video']
         method.get_page_menu.return_value.render_html.return_value = '<nav>pages</nav>'
         method.render_gdo.return_value = '<article>video</article>'
+        method.table_search_form.return_value.render_html.return_value = '<form>search</form>'
         template = Templite(str(Path(__file__).resolve().parents[1] / 'tpl' / 'cards.html'), caching=False)
         rendered = template.render(method=method)
         self.assertEqual(2, rendered.count('<nav>pages</nav>'))
+        self.assertLess(rendered.index('<form>search</form>'), rendered.index('<nav>pages</nav>'))
         self.assertLess(rendered.index('<nav>pages</nav>'), rendered.index('<article>'))
         self.assertLess(rendered.index('<article>'), rendered.rindex('<nav>pages</nav>'))
+        method.gdo_searched.return_value = False
+        self.assertNotIn('<form>search</form>', template.render(method=method))
+
+    def test_search_form_resets_page_and_keeps_context_on_get(self):
+        method = object.__new__(MethodTable)
+        uri = '/youtube.ads.html?_lang=de&s=old&page=3&f=ignored&scope=42'
+        with (patch.object(Application, 'get_mode', return_value=Mode.render_html),
+              patch.object(Application, 'current_href', return_value=uri)):
+            method.table_search_field = MagicMock(return_value=GDT_Search('s').val('old'))
+            form = method.table_search_form()
+        self.assertEqual('GET', form._http_method)
+        self.assertEqual('/youtube.ads.html', form.get_href())
+        self.assertEqual({'_lang': 'de', 'scope': '42', 's': 'old'},
+                         {field.get_name(): field.get_val() for field in form.get_fields()})
+        self.assertEqual('/youtube.ads.html?_lang=de&scope=42', form.actions().get_fields()[1].get_href())
 
     def test_empty_and_single_page_have_no_html(self):
         method = MagicMock()
