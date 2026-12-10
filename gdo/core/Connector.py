@@ -71,6 +71,9 @@ class Connector:
     def gdo_has_channels(self) -> bool:
         return False
 
+    def gdo_allow_user_displayname(self) -> bool:
+        return False
+
     def gdo_is_quick_connector(self) -> bool:
         """Whether owner messages may request a quick agent response."""
         return False
@@ -96,6 +99,9 @@ class Connector:
 
     async def gdo_send_to_user(self, msg: Message, notice: bool=False):
         Logger.debug(f"{self.get_name()} has stub send_to_user()")
+
+    def gdo_send_correlated_reply(self, user: GDO_User, request: str, message: str) -> bool:
+        return False
 
     def gdo_get_dog_user(self) -> GDO_User:
         return GDO_User.system()

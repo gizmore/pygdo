@@ -1,2 +1,8 @@
 acl_private = "Nur ich"
 acl_public = "Öffentlich"
+mt_user_displayname = "Anzeigenamen ändern"
+md_user_displayname = "Ändere den Anzeigenamen deines eigenen Connector-Kontos."
+err_user_displayname_connector = "Dieser Connector erlaubt keine eigenen Anzeigenamen."
+err_user_displayname_identity = "Du kannst nur den Anzeigenamen deines eigenen angemeldeten Connector-Kontos ändern."
+err_user_displayname_taken = "Ein anderes Konto verwendet diesen Benutzer- oder Anzeigenamen bereits."
+msg_user_displayname_changed = "Dein Anzeigename lautet jetzt %s."

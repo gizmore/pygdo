@@ -139,6 +139,9 @@ class Message(WithEnv):
     def is_trigger_query(text: str) -> bool:
         return text.strip().casefold() == 'triggers'
 
+    def gdo_publish_incoming(self) -> bool:
+        return True
+
     async def _reply_with_trigger(self, sender):
         if (not self._trigger_discovery_allowed or sender is None or sender.get_user_type() in
                 (GDT_UserType.BOT, GDT_UserType.CHAPPY, GDT_UserType.SYSTEM)):
@@ -187,7 +190,8 @@ class Message(WithEnv):
             if self.is_trigger_query(self._message):
                 await self._reply_with_trigger(sender)
                 return
-            await Application.EVENTS.publish('new_message', self)
+            if self.gdo_publish_incoming():
+                await Application.EVENTS.publish('new_message', self)
             trigger = self._env_server.get_trigger()
             if self._env_channel is not None:
                 trigger = self._env_channel.get_trigger()

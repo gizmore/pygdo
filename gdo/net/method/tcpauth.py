@@ -1,6 +1,7 @@
 from gdo.base.GDT import GDT
 from gdo.core.GDT_Secret import GDT_Secret
 from gdo.login.GDT_Login import GDT_Login
+from gdo.login.connector_account import register_connector_account, verify_connector_password
 from gdo.login.method.form import form
 
 
@@ -41,8 +42,8 @@ class tcpauth(form):
         password = self.param_val('password')
         registered = user is None
         if registered:
-            user = await self._env_server.get_or_create_user(login)
-        if registered or not user.get_setting_val('password'):
+            user = await register_connector_account(self._env_server, login, password, announce=True)
+        elif not user.get_setting_val('password'):
             from gdo.login.module_login import module_login
             module_login.instance().set_password_for(user, password)
         elif not self.check_password(user, password):
@@ -59,6 +60,4 @@ class tcpauth(form):
 
     @staticmethod
     def check_password(user, password: str) -> bool:
-        from gdo.core.GDT_Password import GDT_Password
-        hash_ = user.get_setting_val('password')
-        return bool(hash_ and GDT_Password.check(hash_, password))
+        return verify_connector_password(user, password)
