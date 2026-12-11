@@ -1,5 +1,8 @@
 # PyGDO - Routing
 
-params
+Routing, and also CLI, follow a common convention.
 
-use `""` for *None* values.
+CLI: $module.method [parameters]
+URL: module.method[parameters].ext
+
+Note: To save a *None* value in CLI, use `""`.
