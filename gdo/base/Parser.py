@@ -26,6 +26,10 @@ class Parser:
         if parts:
             klass = ModuleLoader.instance().get_method_type(parts[0])
             if klass and klass.gdo_cli_literal_tail():
+                # Literal-tail commands can ask for help explicitly, but
+                # otherwise every character in their payload is data.
+                if len(parts) == 2 and parts[1].strip() == '--help':
+                    return self.command_help(parts[0])
                 method = self.decorate_method(klass())
                 if len(parts) == 2:
                     method._raw_args.pargs.append(parts[1])
@@ -61,11 +65,20 @@ class Parser:
         return commands
 
     def parse_line(self, line: str) -> Method:
-        tokens = self.tokenize(line)
-        tokens = self.methodize(tokens)
-        return tokens
+        tokens, bare_help = self._tokenize(line)
+        if bare_help:
+            return self.command_help(tokens[0][1:])
+        return self.methodize(tokens)
+
+    def command_help(self, command: str) -> Method:
+        method = self.get_method('help')
+        method._raw_args.pargs.append(command)
+        return method
 
     def tokenize(self, line: str):
+        return self._tokenize(line)[0]
+
+    def _tokenize(self, line: str):
         """
         Parse a line into nested tokens.
         """
@@ -77,6 +90,8 @@ class Parser:
         current_token = '\x00'
         i = 0
         j = len(line)
+        token_start = 0
+        end = len(line.rstrip())
         while i < j:
             char = line[i]
             i += 1
@@ -84,6 +99,8 @@ class Parser:
                 if current_token:
                     curr_tokens.append(current_token)
                     current_token = ''
+                if i < end:
+                    token_start = i
             elif char == '\\':
                 # A trailing backslash is a literal character, not an index
                 # past the end of the command line.
@@ -120,7 +137,8 @@ class Parser:
         if token_level != 0:
             raise GDOError('err_parse_token_depth')
 
-        return curr_tokens
+        bare_help = len(curr_tokens) > 1 and curr_tokens[-1] == '--help' and line[token_start:end] == '--help'
+        return curr_tokens, bare_help
 
     def methodize(self, tokens: list) -> Method:
         """

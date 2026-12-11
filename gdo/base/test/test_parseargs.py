@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
 from gdotest.TestUtil import GDOTestCase
 
+from gdo.base.ModuleLoader import ModuleLoader
 from gdo.base.ParseArgs import ParseArgs
 from gdo.base.Parser import Parser
 
@@ -44,3 +46,38 @@ class ParseArgsTest(GDOTestCase):
         parser.get_method = lambda command: method
         parser.methodize(['$yt', '-s', 'foo'])
         self.assertEqual('foo', method._raw_args.get_val('s'))
+
+    def test_trailing_help_dispatches_only_help_with_the_original_trigger(self):
+        parser = Parser(None, None, None, None, None)
+        helper = _FakeMethod()
+        with patch.object(parser, 'get_method', return_value=helper) as lookup:
+            result = parser.parse_line('youtube.search some tokens $(nested)  --help ')
+        lookup.assert_called_once_with('help')
+        self.assertIs(helper, result)
+        self.assertEqual(['youtube.search'], helper._raw_args.pargs)
+
+    def test_quoted_escaped_nested_and_nonfinal_help_do_not_dispatch_help(self):
+        parser = Parser(None, None, None, None, None)
+        for line in ('echo "--help"', r'echo \--help', 'echo --help=1',
+                     'echo --help more', 'echo $(nested --help)', 'echo $(nested)--help'):
+            with self.subTest(line=line), patch.object(parser, 'get_method', side_effect=lambda _: _FakeMethod()) as lookup:
+                parser.parse_line(line)
+                self.assertEqual('echo', lookup.call_args_list[0].args[0])
+                self.assertNotIn('help', [call.args[0] for call in lookup.call_args_list])
+
+    def test_literal_tail_accepts_help_without_stealing_payloads(self):
+        class Literal(_FakeMethod):
+            @classmethod
+            def gdo_cli_literal_tail(cls):
+                return True
+
+        parser = Parser(None, None, None, None, None)
+        helper = _FakeMethod()
+        with (patch.object(ModuleLoader, 'instance') as loader,
+              patch.object(parser, 'decorate_method', side_effect=lambda method: method),
+              patch.object(parser, 'get_method', return_value=helper) as lookup):
+            loader.return_value.get_method_type.return_value = Literal
+            self.assertIs(helper, parser.parse('diary.add --help'))
+            lookup.assert_called_once_with('help')
+            self.assertEqual(['diary.add'], helper._raw_args.pargs)
+            self.assertEqual(['something --help'], parser.parse('diary.add something --help')._raw_args.pargs)
