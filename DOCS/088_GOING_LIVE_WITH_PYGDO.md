@@ -87,12 +87,13 @@ To start a stopped Dog with fewer connectors, add `--coward=0..3` to `$launch`:
 
 - `0` (default): all enabled connectors.
 - `1`: no IRC; all other enabled connectors can still start.
-- `2`: Bash, Web, TCP, WebSocket and SIP. No Telegram, Discord or Video.
-- `3`: Bash, Web and TCP only. TCP listens on loopback; a configured Unix socket still works.
+- `2`: Bash, Web, TCP, Video, WebSocket and SIP. No Telegram or Discord.
+- `3`: Bash, Web, TCP and Video only. TCP listens on loopback; a configured Unix socket still works.
 
 `gdo_launch_level()` returns the highest level a connector supports (default:
 1). The level also applies to `$server … up`; saved settings are unchanged.
-This does not sandbox other Dog jobs or shut down the separate web server.
+This does not sandbox Dog jobs or shut down the separate web server. If Video
+is enabled, it can still resume GLStream according to its saved settings.
 
 ## Live-show mode
 
