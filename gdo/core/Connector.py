@@ -79,9 +79,9 @@ class Connector:
         return False
 
     @classmethod
-    def gdo_local_connector(cls) -> bool:
-        """Allow this connector when Dog starts with --coward=1."""
-        return False
+    def gdo_launch_level(cls) -> int:
+        """Highest --coward level at which this connector may start."""
+        return 1
 
     def gdo_needs_authentication(self) -> bool:
         """

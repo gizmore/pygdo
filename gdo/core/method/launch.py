@@ -16,6 +16,7 @@ from gdo.core.Connector import Connector
 from gdo.core.GDO_Permission import GDO_Permission
 from gdo.core.GDO_Server import GDO_Server
 from gdo.core.GDT_Bool import GDT_Bool
+from gdo.core.GDT_UInt import GDT_UInt
 from gdo.core.method.die import die
 from gdo.date.GDT_Duration import GDT_Duration
 from gdo.date.Time import Time
@@ -24,7 +25,7 @@ from gdo.date.Time import Time
 class launch(Method):
 
     SERVERS: list[GDO_Server] = []
-    LOCAL_ONLY = False
+    LAUNCH_LEVEL = 0
 
     _signaled: bool
 
@@ -48,7 +49,7 @@ class launch(Method):
     def gdo_parameters(self) -> list[GDT]:
         return [
             GDT_Bool('force').not_null().initial('0'),
-            GDT_Bool('coward').not_null().initial('0').tooltip('tt_launch_coward'),
+            GDT_UInt('coward').pattern(r'^[0-3]$').max(3).not_null().initial('0').tooltip('tt_launch_coward'),
             GDT_Duration('dog_msleep').not_null().initial('25ms'),
         ]
 
@@ -64,14 +65,14 @@ class launch(Method):
         if self.is_running():
             return self.err('err_dog_already_running')
         Files.put_contents(self.lock_path(), str(os.getpid()))
-        type(self).LOCAL_ONLY = self.param_value('coward')
+        type(self).LAUNCH_LEVEL = self.param_value('coward')
         Application.IS_DOG = True
         try:
             signal.signal(signal.SIGUSR1, self.handle_sigusr1)
             IPC.send('base.ipc_dogpid')
             await self.mainloop()
         finally:
-            type(self).LOCAL_ONLY = False
+            type(self).LAUNCH_LEVEL = 0
         if Application.RESTARTING:
             Application.RESTARTING = False
             os.execv(sys.executable, [sys.executable, *sys.argv])
@@ -104,8 +105,8 @@ class launch(Method):
         flow_task = asyncio.create_task(Logger.flow_worker(flow_stop), name='dog-flow-log')
         try:
             type(self).SERVERS = type(self).enabled_servers()
-            if type(self).LOCAL_ONLY:
-                Logger.debug('Dog coward mode: only local connectors will start.')
+            if level := type(self).LAUNCH_LEVEL:
+                Logger.debug(f'Dog coward mode: launch level {level}.')
             await Application.EVENTS.publish('dog_started')
             while Application.RUNNING:
                 Application.tick()
@@ -138,11 +139,11 @@ class launch(Method):
 
     @classmethod
     def server_allowed(cls, server: GDO_Server) -> bool:
-        if not cls.LOCAL_ONLY:
+        if not cls.LAUNCH_LEVEL:
             return True
         name = server.get_connector_name()
         connector = Connector.get_by_name(name) if name else None
-        return bool(connector and connector.gdo_local_connector())
+        return connector is not None and connector.gdo_launch_level() >= cls.LAUNCH_LEVEL
 
     @classmethod
     def enabled_servers(cls) -> list[GDO_Server]:

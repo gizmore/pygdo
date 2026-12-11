@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from gdo.base.Application import Application
+from gdo.base.Render import Mode
 from gdo.core.Connector import Connector
 from gdo.core.GDO_Server import GDO_Server
 from gdo.core.connector.Bash import Bash
@@ -12,6 +13,37 @@ from gdo.net.connector.TCP import TCP
 
 
 class LocalDogTest(unittest.IsolatedAsyncioTestCase):
+    def test_coward_parameter_is_a_level_from_zero_to_three(self):
+        with patch.object(Application, 'get_mode', return_value=Mode.render_txt):
+            method = launch.__new__(launch)
+            field = next(field for field in method.gdo_parameters() if field.get_name() == 'coward')
+            self.assertEqual(0, field.get_value())
+            for value in ('0', '1', '2', '3'):
+                self.assertTrue(field.validate(value))
+            for value in ('-1', '4', 'true'):
+                self.assertFalse(field.validate(value))
+
+    def test_connector_selection_at_each_level(self):
+        class Irc(Connector):
+            @classmethod
+            def gdo_launch_level(cls) -> int:
+                return 0
+
+        class Direct(Connector):
+            @classmethod
+            def gdo_launch_level(cls) -> int:
+                return 2
+
+        connectors = {'irc': Irc, 'remote': Connector, 'direct': Direct,
+                      'bash': Bash, 'web': Web, 'tcp': TCP}
+        servers = [Mock(get_connector_name=Mock(return_value=name)) for name in connectors]
+        with (patch.object(Connector, 'AVAILABLE', connectors),
+              patch.object(GDO_Server, 'table') as table):
+            table.return_value.all.return_value = servers
+            for level in range(4):
+                with self.subTest(level=level), patch.object(launch, 'LAUNCH_LEVEL', level):
+                    self.assertEqual(servers[level:], launch.enabled_servers())
+
     async def test_only_opted_in_connectors_start_and_no_flags_are_saved(self):
         names = ('bash', 'web', 'tcp', 'remote', 'unregistered')
         servers = [Mock(get_connector_name=Mock(return_value=name)) for name in names]
@@ -19,7 +51,7 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
         with (patch.object(Connector, 'AVAILABLE', connectors),
               patch.object(GDO_Server, 'table') as table,
               patch.object(launch, 'SERVERS', []),
-              patch.object(launch, 'LOCAL_ONLY', True)):
+              patch.object(launch, 'LAUNCH_LEVEL', 3)):
             table.return_value.all.return_value = servers
             self.assertEqual(servers[:3], launch.enabled_servers())
             remote = servers[3]
@@ -36,21 +68,21 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
             cmd.param_val = Mock(return_value='up')
             cmd.err = Mock()
             await cmd.gdo_execute()
-            cmd.err.assert_called_once_with('err_server_coward', (remote.get_name(),))
+            cmd.err.assert_called_once_with('err_server_coward', (remote.get_name(), 3))
             remote.get_connector.assert_not_called()
 
-            launch.LOCAL_ONLY = False
+            launch.LAUNCH_LEVEL = 0
             self.assertEqual(servers, launch.enabled_servers())
 
     async def test_flag_is_active_for_this_run_only(self):
         method = launch.__new__(launch)
-        method.param_value = Mock(side_effect=lambda name: name == 'coward')
+        method.param_value = Mock(side_effect={'force': False, 'coward': 2}.__getitem__)
         method.is_running = Mock(return_value=False)
         method.lock_path = Mock(return_value='dummy.pid')
         method.reply = Mock()
 
         async def running():
-            self.assertTrue(launch.LOCAL_ONLY)
+            self.assertEqual(2, launch.LAUNCH_LEVEL)
 
         method.mainloop = AsyncMock(side_effect=running)
         with (patch.object(Application, 'IS_DOG', False),
@@ -59,14 +91,14 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
               patch('gdo.core.method.launch.signal.signal'),
               patch('gdo.core.method.launch.IPC.send')):
             await method.gdo_execute()
-        self.assertFalse(launch.LOCAL_ONLY)
+        self.assertEqual(0, launch.LAUNCH_LEVEL)
         method.mainloop.assert_awaited_once()
 
     async def test_tcp_restricts_public_binds_but_keeps_unix_socket(self):
         connector = TCP()
         config = Mock(cfg_host=Mock(return_value='0.0.0.0'), cfg_port=Mock(return_value=6121),
                       cfg_unix_socket=Mock(return_value='/tmp/dog-test.sock'))
-        with (patch.object(launch, 'LOCAL_ONLY', True),
+        with (patch.object(launch, 'LAUNCH_LEVEL', 3),
               patch('gdo.net.module_net.module_net.instance', return_value=config),
               patch('gdo.net.connector.TCP.asyncio.start_server', new_callable=AsyncMock) as tcp,
               patch('gdo.net.connector.TCP.UnixListener.open', new_callable=AsyncMock) as unix,
@@ -76,5 +108,6 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
             unix.assert_awaited_once_with('/tmp/dog-test.sock', connector._accept_client)
             self.assertEqual('::1', TCP.listen_host('::1'))
             self.assertEqual('127.0.0.1', TCP.listen_host('::'))
-        with patch.object(launch, 'LOCAL_ONLY', False):
-            self.assertEqual('0.0.0.0', TCP.listen_host('0.0.0.0'))
+        for level in range(3):
+            with self.subTest(level=level), patch.object(launch, 'LAUNCH_LEVEL', level):
+                self.assertEqual('0.0.0.0', TCP.listen_host('0.0.0.0'))

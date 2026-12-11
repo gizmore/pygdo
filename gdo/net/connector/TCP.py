@@ -137,15 +137,15 @@ class TCP(Connector):
     _socket: Any
 
     @classmethod
-    def gdo_local_connector(cls) -> bool:
+    def gdo_launch_level(cls) -> int:
         # The listener is restricted to loopback in local-only mode.
-        return True
+        return 3
 
     @staticmethod
     def listen_host(host: str) -> str:
         from gdo.core.method.launch import launch
 
-        if not launch.LOCAL_ONLY:
+        if launch.LAUNCH_LEVEL != 3:
             return host
         try:
             address = ip_address(host)

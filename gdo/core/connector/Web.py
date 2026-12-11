@@ -11,8 +11,8 @@ class Web(Connector):
     PUBLIC: GDO_Channel = None
 
     @classmethod
-    def gdo_local_connector(cls) -> bool:
-        return True
+    def gdo_launch_level(cls) -> int:
+        return 3
 
     def render_user_connect_help(self) -> str:
         return t('help_web_connector')
