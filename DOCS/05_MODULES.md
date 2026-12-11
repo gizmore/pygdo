@@ -1,5 +1,10 @@
 # Modules
 
+## PyGDO - package management
+
+PyGDO uses only git for it's own code.
+git, pip and yarn are used for third party libraries.
+
 
 ## PyGDO Module magic methods
 
