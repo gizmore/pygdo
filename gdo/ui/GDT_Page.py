@@ -138,12 +138,25 @@ class GDT_Page(GDT):
         return GDT_Serialize('json').mode(SerializeMode.JSON).to_val(json)
 
     def init_sidebars(self):
+        bars = (self._left_bar, self._right_bar)
+        initial = [len(bar._fields) for bar in bars]
+        groups = [[], []]
         for module in sorted(ModuleLoader.instance().enabled(), key=lambda module: module._priority, reverse=True):
-            bars = (self._left_bar, self._right_bar)
             starts = [len(bar._fields) for bar in bars]
             module.gdo_init_sidebar(self)
-            for bar, start in zip(bars, starts):
+            for bar, start, entries in zip(bars, starts, groups):
                 if len(bar._fields) > start:
-                    bar._group_starts.add(start)
-                    for index in range(start, len(bar._fields)):
-                        bar._entry_modules[index] = module.get_name
+                    sort = module.gdo_val('module_sort')
+                    entries.append((int(sort) if sort is not None else module._priority,
+                                    module.get_name, bar._fields[start:]))
+
+        # Sort the collected groups, not the hooks: those also populate the
+        # title and bottom bars. Equal values keep their existing priority order.
+        for bar, start, entries in zip(bars, initial, groups):
+            del bar._fields[start:]
+            for _, name, fields in sorted(entries, key=lambda group: group[0], reverse=True):
+                group_start = len(bar._fields)
+                bar._group_starts.add(group_start)
+                bar._fields.extend(fields)
+                for index in range(group_start, len(bar._fields)):
+                    bar._entry_modules[index] = name

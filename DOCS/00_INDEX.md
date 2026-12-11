@@ -7,6 +7,8 @@ Written by a Human for Humans.
 
 - [01 - Installation](./01_INSTALLATION.md)
 - [GDO and GDT](./02_GDO_AND_GDT.md)
+- [Caches](./03_CACHES.md)
+- [Debugging](./04_DEBUGGING.md)
 - [Database layer and migrations](./DATABASE.md)
 - [Methods](./METHODS.md)
 - [Write a Module](./WRITE_A_MODULE.md)
@@ -16,4 +18,5 @@ Written by a Human for Humans.
 - [TODO](./TODO.md)
 - [Ideas](./IDEAS.md)
 - [Profiling PyGDO](./10_Profiling_PyGDO.md)
+- [Testing PyGDO and its modules](./TESTING.md)
 - [Benchmarks](./99_BENCHMARKS.md)

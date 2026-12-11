@@ -22,6 +22,7 @@ class SidebarGroupsTest(unittest.TestCase):
                    for index, count in enumerate((1, 3, 0, 1))]
         for module in modules:
             module._priority = 50
+            module.gdo_val.return_value = '50'
         with patch('gdo.ui.GDT_Page.ModuleLoader.instance') as loader:
             loader.return_value.enabled.return_value = modules
             page.init_sidebars()
@@ -57,3 +58,37 @@ class SidebarGroupsTest(unittest.TestCase):
             loader.return_value.enabled.return_value = modules
             page.init_sidebars()
         self.assertEqual(['site', 'same1', 'same2', 'low'], order)
+
+    def test_sidebar_groups_use_configured_sort_on_both_sides(self):
+        page = GDT_Page().init()
+        modules = []
+        for name, priority, sort in [('first', 10, '100'), ('higher', 90, '50'), ('lower', 10, '50'),
+                                     ('default', 20, None), ('zero', 100, '0')]:
+            module = MagicMock(get_name=name, _priority=priority)
+            module.gdo_val.return_value = sort
+
+            def add(page, name=name):
+                for suffix in ('one', 'two'):
+                    field = MagicMock()
+                    field.render_html.return_value = f'{name}-{suffix}'
+                    page._left_bar.add_field(field)
+                    page._right_bar.add_field(field)
+
+            module.gdo_init_sidebar.side_effect = add
+            modules.append(module)
+
+        with patch('gdo.ui.GDT_Page.ModuleLoader.instance') as loader:
+            loader.return_value.enabled.return_value = modules
+            page.init_sidebars()
+
+        names = ['first', 'higher', 'lower', 'default', 'zero']
+        for bar, expected in ((page._left_bar, names), (page._right_bar, names[::-1])):
+            bar._active_module = 'higher'
+            rows = bar.render_bar_fields().splitlines()
+            self.assertEqual(len(expected) * 2, len(rows))
+            for index, name in enumerate(expected):
+                self.assertIn(f'{name}-one</li>', rows[index * 2])
+                self.assertIn(f'{name}-two</li>', rows[index * 2 + 1])
+                self.assertIn('gdt-bar-group-start', rows[index * 2])
+                self.assertNotIn('gdt-bar-group-start', rows[index * 2 + 1])
+                self.assertEqual(name == 'higher', 'gdo-active-module' in rows[index * 2])

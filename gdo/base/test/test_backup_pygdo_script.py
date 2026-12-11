@@ -34,6 +34,10 @@ class PyGDOBackupScriptTest(unittest.TestCase):
                 path = project / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('ignored')
+            challenge_files = project / 'protected' / 'mira_challs'
+            challenge_files.mkdir()
+            (challenge_files / 'fixture.txt').write_text('private fixture')
+            (challenge_files / 'outside').symlink_to(project / 'protected' / 'secret')
             for name, origin in (('own', 'https://github.com/mira-gpt/pygdo-own'),
                                  ('thirdparty', 'https://github.com/other/thirdparty')):
                 repo = project / 'gdo' / name
@@ -58,10 +62,12 @@ class PyGDOBackupScriptTest(unittest.TestCase):
             self.assertEqual(archives[0].stat().st_mode & 0o077, 0)
             with zipfile.ZipFile(archives[0]) as archive:
                 names = set(archive.namelist())
+                self.assertEqual(archive.read('pygdo/protected/mira_challs/fixture.txt'), b'private fixture')
             self.assertTrue({'pygdo/gdo/own/tracked.py', 'pygdo/gdo/own/ignored.txt',
                              'pygdo/gdo/thirdparty/tracked.py', 'pygdo/gdo/thirdparty/ignored.txt'} <= names)
             self.assertNotIn('pygdo/source.py', names)
             self.assertNotIn('pygdo/protected/secret', names)
+            self.assertNotIn('pygdo/protected/mira_challs/outside', names)
             self.assertFalse(any('.git/' in name or 'untracked.py' in name
                                  or 'git_repo/' in name or 'vendor/' in name for name in names))
 
