@@ -179,6 +179,8 @@ msg_help_all_commands = "Commands: %s."
 msg_help_commands_prefix = "Commands: "
 msg_help_commands_suffix = "."
 msg_help_for = "%s: %s %s"
+msg_help_cheat_sheet_empty = "No commands available for this cheat sheet."
+msg_help_cheat_sheet_page = "Page %d of %d. Use --page=N to choose a page."
 
 ##############
 ### Reload ###

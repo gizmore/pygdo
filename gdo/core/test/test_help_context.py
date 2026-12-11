@@ -1,9 +1,10 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from gdo.base.Application import Application
 from gdo.base.Render import Mode
 from gdo.base.Exceptions import GDODBException
+from gdo.base.Parser import Parser
 from gdo.core.method.help import help
 
 
@@ -26,6 +27,66 @@ class HelpContextTest(unittest.TestCase):
         method.show_help_for = Mock(return_value='help output')
         self.assertEqual('help output', method.gdo_execute())
         method._message.reply_privately.assert_called_once_with(notice=True)
+
+    @staticmethod
+    def cheat_sheet_command(trigger, *, visible=True, allowed=True, connector=True):
+        command = Mock()
+        command.gdo_module.return_value.get_name = 'contacts'
+        command.gdo_module.return_value.render_name.return_value = 'Contacts'
+        command.gdo_method_hidden.return_value = not visible
+        command.allows_connector.return_value = connector
+        command.has_permission.return_value = allowed
+        command.gdo_render_descr.return_value = 'Show a contact.'
+        command.render_cli_usage.return_value = f'Usage: {trigger} <contact>'
+        return command
+
+    def test_cheat_sheet_flag_uses_normal_help_and_keeps_channel_reply_private(self):
+        method = help()
+        parser = Parser(Mode.render_cli, None, None, None, None)
+        with patch.object(parser, 'get_method', return_value=method):
+            parser.parse_line('help --sheet')
+        method._env_user = object()
+        method._message = Mock()
+        method._message._env_channel = object()
+        commands = {
+            'contacts.show': self.cheat_sheet_command('contacts.show'),
+            'contacts.add': self.cheat_sheet_command('contacts.add'),
+            'contacts.hidden': self.cheat_sheet_command('contacts.hidden', visible=False),
+            'contacts.denied': self.cheat_sheet_command('contacts.denied', allowed=False),
+            'contacts.hidden_denied': self.cheat_sheet_command('contacts.hidden_denied', visible=False, allowed=False),
+            'contacts.web': self.cheat_sheet_command('contacts.web', connector=False),
+            'contacts.missing': self.cheat_sheet_command('contacts.missing'),
+        }
+        commands['contacts.missing'].has_permission.side_effect = GDODBException('missing table', 'SELECT')
+        loader = Mock()
+        loader._methods = {key: (lambda command=command: command) for key, command in commands.items()}
+        with (patch('gdo.core.method.help.ModuleLoader.instance', return_value=loader),
+              patch('gdo.core.GDT_String.t', side_effect=lambda key, args: '%s: %s %s' % args)):
+            sheet = method.gdo_execute()
+        method._message.reply_privately.assert_called_once_with(notice=True)
+        self.assertEqual('Contacts\ncontacts.add: Show a contact. Usage: contacts.add <contact>\n'
+                         'contacts.hidden: Show a contact. Usage: contacts.hidden <contact>\n'
+                         'contacts.show: Show a contact. Usage: contacts.show <contact>',
+                         sheet.render(Mode.render_cli))
+        self.assertIn('Usage: contacts.show &lt;contact&gt;', sheet.render(Mode.render_telegram))
+        for command in commands.values():
+            command.gdo_execute.assert_not_called()
+
+    def test_cheat_sheet_paginates_irc_notices(self):
+        method = help()
+        method._env_user = object()
+        method._raw_args.args['page'] = '2'
+        commands = {f'contacts.cmd{i:02}': self.cheat_sheet_command(f'contacts.cmd{i:02}') for i in range(12)}
+        loader = Mock()
+        loader._methods = {key: (lambda command=command: command) for key, command in commands.items()}
+        with (patch.object(Application, 'get_mode', return_value=Mode.render_irc),
+              patch('gdo.core.method.help.ModuleLoader.instance', return_value=loader),
+              patch('gdo.core.method.help.t', side_effect=lambda key, args: 'Page %d of %d' % args),
+              patch('gdo.core.GDT_String.t', side_effect=lambda key, args: '%s: %s %s' % args)):
+            result = method.show_cheat_sheet('contacts').render(Mode.render_irc)
+        self.assertIn('Usage: contacts.cmd10 <contact>', result)
+        self.assertIn('Page 2 of 2', result)
+        self.assertNotIn('contacts.cmd09', result)
 
     def test_listing_survives_unavailable_method_table(self):
         from unittest.mock import patch

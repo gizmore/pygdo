@@ -1,4 +1,6 @@
 created = "Erstellt am"
 creator = "Erstellt von"
+msg_help_cheat_sheet_empty = "Keine Befehle für diesen Spickzettel verfügbar."
+msg_help_cheat_sheet_page = "Seite %d von %d. Mit --page=N wählst du eine Seite."
 web_heartbeat_interval = "Browser-Heartbeat-Intervall"
 tt_web_heartbeat_interval = "Wie oft ein sichtbarer Browser-Tab nach Updates fragt. Module können seltener aktualisieren."
