@@ -24,22 +24,17 @@ window.gdo.date = {
             // Language JSON is loaded asynchronously. Never render a bare
             // number while it is still on its way; the stable unit suffix is
             // both readable and replaced by the translation on the next tick.
-            return window.gdo.lang[unit] || unit.substring(3);
+            return window.gdo.lang?.[unit] || unit.substring(3);
         };
 
+        let remainder = Math.round(seconds);
         if (withMillis) {
-            let remainder = seconds;
-            for (const unit of factorKeys.slice(0, 2)) {
-                let scaled = remainder * factors[unit];
-                const value = Math.floor(scaled % 1000);
-                remainder = Math.floor(scaled / 1000);
-                if (value >= 1) {
-                    values.push([value, unit]);
-                }
-            }
+            const micros = Math.round(seconds * factors.tu_us);
+            remainder = Math.floor(micros / factors.tu_us);
+            values.push([micros % 1000, unitLabel('tu_us')]);
+            values.push([Math.floor(micros / 1000) % 1000, unitLabel('tu_ms')]);
         }
 
-        let remainder = Math.round(seconds);
         for (const unit of factorKeys.slice(2)) { // s and above
             const factor = factors[unit];
             const value = remainder % factor;
@@ -50,9 +45,9 @@ window.gdo.date = {
         }
 
         const result = values
+            .filter(([v]) => v)
             .slice(-nUnits)
             .reverse()
-            .filter(([v]) => v)
             .map(([v, u]) => `${v}${u}`)
             .join(" ");
 
@@ -60,14 +55,15 @@ window.gdo.date = {
     },
 
     updateTimes: function() {
-        for(const tse of document.querySelectorAll('.ago[gdo-ts]')) {
-            const ts = tse.getAttribute('gdo-ts')
-            const t = (new Date().getTime()) / 1000.0 - parseFloat(ts)
-            const ago = window.gdo.lang.ago ? ` ${gdo.t('ago')}` : '';
-            tse.textContent = window.gdo.date.humanDuration(t, 2, false) + ago;
+        const now = Date.now();
+        for (const element of document.querySelectorAll('.ago[data-ts]')) {
+            const timestamp = element.dataset.ts;
+            if (!timestamp?.trim() || !Number.isFinite(Number(timestamp))) continue;
+            const elapsed = Math.max(0, now - Math.round(Number(timestamp) * 1000)) / 1000;
+            element.textContent = window.gdo.date.humanDuration(elapsed, 2, true);
         }
         for (const element of document.querySelectorAll('.gdt-duration-countdown[data-countdown-until]')) {
-            const remaining = Math.max(0, Math.ceil(Number(element.dataset.countdownUntil) - Date.now() / 1000));
+            const remaining = Math.max(0, Math.ceil(Number(element.dataset.countdownUntil) - now / 1000));
             const units = Number(element.dataset.countdownUnits);
             if (!Number.isFinite(remaining) || !Number.isInteger(units) || units < 1) continue;
             element.textContent = remaining === 0 ? element.dataset.countdownEnded

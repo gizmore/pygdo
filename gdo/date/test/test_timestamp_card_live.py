@@ -21,13 +21,13 @@ class TimestampCardLiveTest(unittest.TestCase):
             field = GDT_Timestamp('created').val('2026-11-20 12:00:00')
         with patch.object(field, 'render_card_label', return_value='Created'), \
              patch.object(Time, 'display_date', return_value='Full date'), \
-             patch.object(Time, 'get_time', return_value=12345), \
+             patch.object(Time, 'get_time', return_value=12345.678), \
              patch.object(Time, 'get_time_ago', return_value=25), \
              patch.object(Time, 'human_duration', return_value='25s'):
             rendered = field.render_card()
         self.assertIn('Full date', rendered)
         self.assertIn('class="ago"', rendered)
-        self.assertIn('gdo-ts="12345"', rendered)
+        self.assertIn('data-ts="12345.678"', rendered)
         self.assertIn('>25s</span>', rendered)
 
 

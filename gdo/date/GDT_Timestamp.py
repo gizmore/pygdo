@@ -161,17 +161,26 @@ class GDT_Timestamp(GDT_String):
             label = t('date_relative_future' if delta < 0 else 'date_relative_past', (relative,))
             return f'{self.render_format(Time.FMT_SHORT)} ({label})'
         if format == Time.FMT_AGO:
-            self.attr('title', Time.display_date(val))
-            self.attr('gdo-ts', str(Time.get_time(val)))
             return Time.human_duration(Time.get_time_ago(val))
         else:
             return Time.display_date(val, format)
 
     def render_html(self):
+        if self._date_format == Time.FMT_AGO:
+            return self.render_age_html('gdt-timestamp ago')
+        if self._date_format == Time.FMT_BOTH_FULL and self.get_val() is not None:
+            return f'{self.render_format(Time.FMT_LONG)} ({self.render_age_html()})'
         date = self.get_val()
         disp = self.render_format()
         ts = Time.get_time(date)
         return f"<span class=\"gdt-timestamp {self._date_format}\"{self.html_attrs()} data-ts=\"{ts}\">{disp}</span>"
+
+    def render_age_html(self, css_class: str = 'ago') -> str:
+        if (value := self.get_val()) is None:
+            return '---'
+        self.attr('title', Time.display_date(value))
+        return (f'<span class="{css_class}"{self.html_attrs()} data-ts="{Time.get_time(value)}">'
+                f'{self.render_format(Time.FMT_AGO)}</span>')
 
     def render_txt(self):
         return self.render_format()
@@ -183,5 +192,4 @@ class GDT_Timestamp(GDT_String):
         if self.get_val() is None:
             return f'<p>{self.render_card_label()}: ---</p>'
         date = self.render_format(Time.FMT_LONG)
-        age = self.render_format(Time.FMT_AGO)
-        return f'<p>{self.render_card_label()}: {date} (<span class="ago"{self.html_attrs()}>{age}</span>)</p>'
+        return f'<p>{self.render_card_label()}: {date} ({self.render_age_html()})</p>'
