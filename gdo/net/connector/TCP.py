@@ -11,6 +11,7 @@ from gdo.base.Render import Mode
 from gdo.core.Connector import Connector
 from gdo.core.GDO_Session import GDO_Session
 from gdo.core.GDO_User import GDO_User
+from gdo.net.UnixListener import UnixListener
 
 
 class TcpGhostSession:
@@ -137,6 +138,8 @@ class TCP(Connector):
     def __init__(self):
         super().__init__()
         self._presence_lock = asyncio.Lock()
+        self._socket = None
+        self._unix_listener = None
 
     def render_user_connect_help(self) -> str:
         from gdo.net.module_net import module_net
@@ -148,7 +151,12 @@ class TCP(Connector):
         m = module_net.instance()
         Logger.debug(f'Waiting for TCP connections on {m.cfg_host()}:{m.cfg_port()}')
         self._sessions = {}
-        asyncio.create_task(self.mainloop())
+        try:
+            await self.mainloop()
+        except OSError as error:
+            Logger.warning(f'TCP listener did not start ({type(error).__name__}).')
+            self._connected = False
+            return False
         self._connected = True
         return True
 
@@ -156,6 +164,23 @@ class TCP(Connector):
         from gdo.net.module_net import module_net
         m = module_net.instance()
         self._socket = await asyncio.start_server(self._accept_client, m.cfg_host(), m.cfg_port())
+        if path := m.cfg_unix_socket():
+            try:
+                self._unix_listener = await UnixListener.open(path, self._accept_client)
+                Logger.debug(f'Dog Unix socket listening at {path}.')
+            except (OSError, ValueError) as error:
+                Logger.warning(f'Dog Unix socket unavailable ({error}); TCP remains available.')
+
+    async def gdo_disconnect(self, quit_message):
+        for session in list(self._sessions.values()):
+            session.writer.close()
+        if self._unix_listener:
+            await self._unix_listener.close()
+            self._unix_listener = None
+        if self._socket:
+            self._socket.close()
+            await self._socket.wait_closed()
+            self._socket = None
 
     async def _accept_client(self, reader, writer):
         # A TCP peer is anonymous until tcpauth succeeds. Do not leave a

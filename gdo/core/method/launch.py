@@ -97,6 +97,7 @@ class launch(Method):
         flow_task = asyncio.create_task(Logger.flow_worker(flow_stop), name='dog-flow-log')
         try:
             type(self).SERVERS = GDO_Server.table().all('serv_enabled')
+            await Application.EVENTS.publish('dog_started')
             while Application.RUNNING:
                 Application.tick()
                 if self.tried_connecting():

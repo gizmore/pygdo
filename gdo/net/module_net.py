@@ -1,5 +1,7 @@
+from gdo.base.Application import Application
 from gdo.base.GDO_Module import GDO_Module
 from gdo.base.GDT import GDT
+from gdo.core.GDT_String import GDT_String
 from gdo.net.GDT_Host import GDT_Host
 from gdo.net.GDT_Port import GDT_Port
 
@@ -19,6 +21,7 @@ class module_net(GDO_Module):
         return [
             GDT_Host('host').not_null().initial('0.0.0.0'),
             GDT_Port('port').not_null().initial('6121'),
+            GDT_String('unix_socket').maxlen(512).initial('temp/dog/dog.sock'),
         ]
 
     def cfg_host(self) -> str:
@@ -26,3 +29,7 @@ class module_net(GDO_Module):
 
     def cfg_port(self) -> int:
         return self.get_config_value('port')
+
+    def cfg_unix_socket(self) -> str | None:
+        path = self.get_config_val('unix_socket')
+        return (path if path.startswith('/') else Application.file_path(path)) if path else None
