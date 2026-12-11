@@ -5,6 +5,7 @@ from gdo.core.GDT_User import GDT_User
 from gdo.core.UserLinkToken import UserLinkToken
 from gdo.form.MethodForm import MethodForm
 from gdo.message.GDT_HTML import GDT_HTML
+from gdo.ui.GDT_Link import GDT_Link
 
 
 class connect(MethodForm):
@@ -21,6 +22,9 @@ class connect(MethodForm):
         return [GDT_User('slave').not_null()]
 
     def gdo_create_form(self, form):
+        if Application.IS_HTTP:
+            form.add_field(GDT_Link('accept_link_request').href(self.gdo_module().href('accept_link')).text(
+                'mt_user_accept_link'))
         form.add_field(self.parameters()['slave'])
         super().gdo_create_form(form)
 

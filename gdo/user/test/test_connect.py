@@ -9,7 +9,7 @@ from gdo.core.GDO_Server import GDO_Server
 from gdo.core.GDO_Session import GDO_Session
 from gdo.core.GDO_UserPermission import GDO_UserPermission
 from gdo.core.connector.Web import Web
-from gdotest.TestUtil import GDOTestCase, cli_plug
+from gdotest.TestUtil import GDOTestCase, WebPlug, cli_plug, web_plug
 
 
 class ConnectAccountTest(GDOTestCase):
@@ -60,7 +60,7 @@ class ConnectAccountTest(GDOTestCase):
         self.assertEqual(self.slave.get_id(), message._env_reply_to.get_id())
         self.assertEqual(self.master.get_id(), message._env_user.get_id())
         self.assertIn('connector account is LinkSlave{bash}', message._result)
-        self.assertIn('linked to LinkMaster', message._result)
+        self.assertIn(f'linked to {self.master.render_name()}', message._result)
 
     def test_03_connection_token_cannot_replace_an_existing_link(self):
         token = self.request_token()
@@ -96,3 +96,26 @@ class ConnectAccountTest(GDOTestCase):
         self.slave.reload()
         self.assertIsNone(self.slave.get_linked_user())
         self.assertTrue(self.master.is_persisted())
+
+    async def test_secondary_can_request_a_link_and_the_main_can_approve_it_on_web(self):
+        source = self.slave.get_server()
+        address = f'{self.master.get_name()}{{{self.master.get_server().get_name()}}}'
+        private = Message(f'{source.get_trigger()}user.link_me {address}', Mode.render_cli)
+        private.env_user(self.slave).env_server(source).env_session(GDO_Session.for_user(self.slave))
+        await private.execute()
+        match = re.search(r'link1\.[0-9]+\.[A-Za-z0-9_-]{32}', private._result)
+        self.assertIsNotNone(match, 'private connector did not issue a link code')
+        self.assertIsNone(self.slave.get_linked_user())
+
+        session = GDO_Session.for_user(self.master)
+        cookie_name = Application.config('sess.name', GDO_Session.COOKIE_NAME) or GDO_Session.COOKIE_NAME
+        WebPlug.COOKIES = {cookie_name: session.cookie_value()}
+        connect_page = web_plug('/user.connect.html').exec()
+        self.assertTrue('user.accept_link' in connect_page, 'link approval is missing from the authenticated form')
+        accepted = web_plug('/user.accept_link.html').post({
+            'token': match.group(), 'csrf': 'test-token', 'submit': '1',
+        }).exec()
+        self.assertTrue('is now linked to' in accepted, 'web approval did not link the account')
+        self.assertFalse(match.group() in accepted, 'the approval page echoed the secret code')
+        self.slave.reload()
+        self.assertEqual(self.master.get_id(), self.slave.get_linked_user().get_id())
