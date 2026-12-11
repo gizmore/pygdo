@@ -1,4 +1,5 @@
 import asyncio
+from ipaddress import ip_address
 from typing import Any
 
 from gdo.base.Application import Application
@@ -135,6 +136,25 @@ class TCP(Connector):
 
     _socket: Any
 
+    @classmethod
+    def gdo_local_connector(cls) -> bool:
+        # The listener is restricted to loopback in local-only mode.
+        return True
+
+    @staticmethod
+    def listen_host(host: str) -> str:
+        from gdo.core.method.launch import launch
+
+        if not launch.LOCAL_ONLY:
+            return host
+        try:
+            address = ip_address(host)
+            if address.is_loopback:
+                return str(address)
+        except ValueError:
+            pass
+        return '127.0.0.1'
+
     def __init__(self):
         super().__init__()
         self._presence_lock = asyncio.Lock()
@@ -149,7 +169,7 @@ class TCP(Connector):
     async def gdo_connect(self) -> bool:
         from gdo.net.module_net import module_net
         m = module_net.instance()
-        Logger.debug(f'Waiting for TCP connections on {m.cfg_host()}:{m.cfg_port()}')
+        Logger.debug(f'Waiting for TCP connections on {self.listen_host(m.cfg_host())}:{m.cfg_port()}')
         self._sessions = {}
         try:
             await self.mainloop()
@@ -163,7 +183,7 @@ class TCP(Connector):
     async def mainloop(self):
         from gdo.net.module_net import module_net
         m = module_net.instance()
-        self._socket = await asyncio.start_server(self._accept_client, m.cfg_host(), m.cfg_port())
+        self._socket = await asyncio.start_server(self._accept_client, self.listen_host(m.cfg_host()), m.cfg_port())
         if path := m.cfg_unix_socket():
             try:
                 self._unix_listener = await UnixListener.open(path, self._accept_client)

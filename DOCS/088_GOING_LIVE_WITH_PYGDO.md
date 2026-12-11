@@ -83,6 +83,15 @@ duck entirely, an owner can use `$video.duck3d 0` or `$video.duck3d 1`.
 The sections below are for the person configuring Mira, Audio, Video and
 Translate. Commands require the relevant modules, permissions and a running Dog.
 
+To start Dog without joining external services, run `./bin/pygdo '$launch --coward=1'`
+from the project directory when Dog is stopped. This run starts only enabled
+connectors that opt in via `gdo_local_connector()`: Bash, Web and the TCP
+connector. In this mode TCP listens only on loopback; a configured Unix socket
+still works. External connectors, including Video with its stream restore, are
+not started and cannot be brought up with `$server … up` during that run. Saved
+server settings are unchanged. This does not sandbox other Dog jobs or shut
+down the separate web server.
+
 ## Live-show mode
 
 - `$live` reports the effective mode; `$live off`, `$live work`, `$live show`

@@ -35,7 +35,8 @@ class server(Method):
         server = self.param_value('server')
         action = self.param_val('action')
         if action == 'up':
-            await launch.enable_server(server)
+            if not await launch.enable_server(server):
+                return self.err('err_server_coward', (server.get_name(),))
         elif action == 'down':
             await launch.disable_server(server)
         elif action == 'set':

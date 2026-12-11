@@ -12,6 +12,7 @@ from gdo.base.IPC import IPC
 from gdo.base.Logger import Logger
 from gdo.base.Method import Method
 from gdo.base.Util import Files
+from gdo.core.Connector import Connector
 from gdo.core.GDO_Permission import GDO_Permission
 from gdo.core.GDO_Server import GDO_Server
 from gdo.core.GDT_Bool import GDT_Bool
@@ -23,6 +24,7 @@ from gdo.date.Time import Time
 class launch(Method):
 
     SERVERS: list[GDO_Server] = []
+    LOCAL_ONLY = False
 
     _signaled: bool
 
@@ -46,6 +48,7 @@ class launch(Method):
     def gdo_parameters(self) -> list[GDT]:
         return [
             GDT_Bool('force').not_null().initial('0'),
+            GDT_Bool('coward').not_null().initial('0').tooltip('tt_launch_coward'),
             GDT_Duration('dog_msleep').not_null().initial('25ms'),
         ]
 
@@ -61,10 +64,14 @@ class launch(Method):
         if self.is_running():
             return self.err('err_dog_already_running')
         Files.put_contents(self.lock_path(), str(os.getpid()))
+        type(self).LOCAL_ONLY = self.param_value('coward')
         Application.IS_DOG = True
-        signal.signal(signal.SIGUSR1, self.handle_sigusr1)
-        IPC.send('base.ipc_dogpid')
-        await self.mainloop()
+        try:
+            signal.signal(signal.SIGUSR1, self.handle_sigusr1)
+            IPC.send('base.ipc_dogpid')
+            await self.mainloop()
+        finally:
+            type(self).LOCAL_ONLY = False
         if Application.RESTARTING:
             Application.RESTARTING = False
             os.execv(sys.executable, [sys.executable, *sys.argv])
@@ -96,7 +103,9 @@ class launch(Method):
         flow_stop = asyncio.Event()
         flow_task = asyncio.create_task(Logger.flow_worker(flow_stop), name='dog-flow-log')
         try:
-            type(self).SERVERS = GDO_Server.table().all('serv_enabled')
+            type(self).SERVERS = type(self).enabled_servers()
+            if type(self).LOCAL_ONLY:
+                Logger.debug('Dog coward mode: only local connectors will start.')
             await Application.EVENTS.publish('dog_started')
             while Application.RUNNING:
                 Application.tick()
@@ -128,19 +137,34 @@ class launch(Method):
         return Application.runtime() > 30
 
     @classmethod
+    def server_allowed(cls, server: GDO_Server) -> bool:
+        if not cls.LOCAL_ONLY:
+            return True
+        name = server.get_connector_name()
+        connector = Connector.get_by_name(name) if name else None
+        return bool(connector and connector.gdo_local_connector())
+
+    @classmethod
+    def enabled_servers(cls) -> list[GDO_Server]:
+        return [server for server in GDO_Server.table().all('serv_enabled') if cls.server_allowed(server)]
+
+    @classmethod
     async def mainloop_step_server(cls, server: GDO_Server):
-        if not server._has_loop:
+        if not server._has_loop and cls.server_allowed(server):
             Logger.debug(f"step server {server.render_name()}")
             server._has_loop = True
             server._loop_task = asyncio.create_task(server.loop(), name=server.get_name())
             Application.TASKS.append(server._loop_task)
 
     @classmethod
-    async def enable_server(cls, server: GDO_Server):
+    async def enable_server(cls, server: GDO_Server) -> bool:
+        if not cls.server_allowed(server):
+            return False
         server.save_val('serv_enabled', '1')
         if server not in cls.SERVERS:
             cls.SERVERS.append(server)
         await cls.mainloop_step_server(server)
+        return True
 
     @classmethod
     async def disable_server(cls, server: GDO_Server):

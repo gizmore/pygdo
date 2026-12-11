@@ -78,6 +78,11 @@ class Connector:
         """Whether owner messages may request a quick agent response."""
         return False
 
+    @classmethod
+    def gdo_local_connector(cls) -> bool:
+        """Allow this connector when Dog starts with --coward=1."""
+        return False
+
     def gdo_needs_authentication(self) -> bool:
         """
         Overwrite this if a connector needs explicit authentication. For example Web or IRC. Bash and Telegram is treated as authenticated already.

@@ -13,6 +13,10 @@ from gdo.base.Cache import Cache
 
 class Bash(Connector):
 
+    @classmethod
+    def gdo_local_connector(cls) -> bool:
+        return True
+
     @staticmethod
     def repl_channel(user_id) -> str:
         return f"pygdo:repl:{Application.config('core.env')}:{user_id}"

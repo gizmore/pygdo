@@ -10,6 +10,10 @@ class Web(Connector):
     PUBLIC_NAME: str = 'public'
     PUBLIC: GDO_Channel = None
 
+    @classmethod
+    def gdo_local_connector(cls) -> bool:
+        return True
+
     def render_user_connect_help(self) -> str:
         return t('help_web_connector')
 
