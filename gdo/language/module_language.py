@@ -17,6 +17,9 @@ class module_language(GDO_Module):
     def gdo_classes(self):
         return [GDO_LangText, GDO_I18n]
 
+    def gdo_friendencies(self):
+        return ['translate']
+
     async def gdo_install(self):
         InstallLanguage.now()
 

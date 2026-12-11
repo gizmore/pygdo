@@ -5,6 +5,13 @@ from gdo.language.GDO_LangText import GDO_LangText
 
 
 class LangTextTest(unittest.TestCase):
+    def test_put_records_source_only_if_supplied(self):
+        with patch.object(GDO_LangText, 'blank') as blank:
+            GDO_LangText.put('category', '1', 'en', 'Hello', machine_translated_src_lang='DE')
+            self.assertEqual('de', blank.call_args.args[0]['machine_translated_src_lang'])
+            GDO_LangText.put('category', '1', 'en', 'Hello')
+            self.assertIsNone(blank.call_args.args[0]['machine_translated_src_lang'])
+
     def test_lookup_uses_fallback_and_preserves_empty_translation(self):
         row = MagicMock()
         row.gdo_val.return_value = ''
