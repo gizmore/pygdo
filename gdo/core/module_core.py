@@ -100,6 +100,7 @@ class module_core(GDO_Module):
             GDT_Bool('send_404_mails').initial('1'),
             GDT_Bool('allow_gdo_assets').initial('0'),
             GDT_Bool('owner_repl_allmighty').not_null().initial('0'),
+            GDT_UInt('launch_level').pattern(r'^[0-3]$').max(3).not_null().initial('3').tooltip('tt_launch_level'),
             GDT_Duration('web_heartbeat_interval').not_null().min(1).max(30).initial('15s'),
             GDT_Enum('ipc_dog_mode').choices({
                 'redis': 'Redis queue',

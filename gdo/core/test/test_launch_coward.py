@@ -9,6 +9,7 @@ from gdo.core.connector.Bash import Bash
 from gdo.core.connector.Web import Web
 from gdo.core.method.launch import launch
 from gdo.core.method.server import server as server_command
+from gdo.core.module_core import module_core
 from gdo.net.connector.TCP import TCP
 
 
@@ -17,11 +18,16 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(Application, 'get_mode', return_value=Mode.render_txt):
             method = launch.__new__(launch)
             field = next(field for field in method.gdo_parameters() if field.get_name() == 'coward')
-            self.assertEqual(0, field.get_value())
+            self.assertIsNone(field.get_value())
+            self.assertTrue(field.validate(None))
+            core_level = module_core().config_column('launch_level')
+            self.assertEqual(3, core_level.get_value())
             for value in ('0', '1', '2', '3'):
                 self.assertTrue(field.validate(value))
+                self.assertTrue(core_level.validate(value))
             for value in ('-1', '4', 'true'):
                 self.assertFalse(field.validate(value))
+                self.assertFalse(core_level.validate(value))
 
     def test_connector_selection_at_each_level(self):
         class Irc(Connector):
@@ -74,25 +80,46 @@ class LocalDogTest(unittest.IsolatedAsyncioTestCase):
             launch.LAUNCH_LEVEL = 0
             self.assertEqual(servers, launch.enabled_servers())
 
-    async def test_flag_is_active_for_this_run_only(self):
+    async def test_explicit_level_is_saved_and_later_launches_reuse_it(self):
         method = launch.__new__(launch)
-        method.param_value = Mock(side_effect={'force': False, 'coward': 2}.__getitem__)
+        params = {'force': False, 'coward': None}
+        method.param_value = Mock(side_effect=params.__getitem__)
         method.is_running = Mock(return_value=False)
         method.lock_path = Mock(return_value='dummy.pid')
         method.reply = Mock()
+        method.err = Mock()
+        core = Mock()
+        method.gdo_module = Mock(return_value=core)
+        core.get_config_value.return_value = 3
+
+        async def save(key, val):
+            self.assertEqual('launch_level', key)
+            core.get_config_value.return_value = int(val)
+
+        core.save_config_val = AsyncMock(side_effect=save)
+        observed = []
 
         async def running():
-            self.assertEqual(2, launch.LAUNCH_LEVEL)
+            observed.append(launch.LAUNCH_LEVEL)
 
         method.mainloop = AsyncMock(side_effect=running)
         with (patch.object(Application, 'IS_DOG', False),
               patch.object(Application, 'RESTARTING', False),
               patch('gdo.core.method.launch.Files.put_contents'),
+              patch('gdo.core.method.launch.Files.remove') as remove,
               patch('gdo.core.method.launch.signal.signal'),
               patch('gdo.core.method.launch.IPC.send')):
+            for requested in (None, 0, None):
+                params['coward'] = requested
+                await method.gdo_execute()
+                self.assertEqual(0, launch.LAUNCH_LEVEL)
+            self.assertEqual(3, remove.call_count)
+            method.is_running.return_value = True
+            params['coward'] = 1
             await method.gdo_execute()
-        self.assertEqual(0, launch.LAUNCH_LEVEL)
-        method.mainloop.assert_awaited_once()
+        self.assertEqual([3, 0, 0], observed)
+        core.save_config_val.assert_awaited_once_with('launch_level', '0')
+        method.err.assert_called_once_with('err_dog_already_running')
 
     async def test_tcp_restricts_public_binds_but_keeps_unix_socket(self):
         connector = TCP()

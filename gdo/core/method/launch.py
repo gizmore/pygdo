@@ -49,7 +49,7 @@ class launch(Method):
     def gdo_parameters(self) -> list[GDT]:
         return [
             GDT_Bool('force').not_null().initial('0'),
-            GDT_UInt('coward').pattern(r'^[0-3]$').max(3).not_null().initial('0').tooltip('tt_launch_coward'),
+            GDT_UInt('coward').pattern(r'^[0-3]$').max(3).tooltip('tt_launch_coward'),
             GDT_Duration('dog_msleep').not_null().initial('25ms'),
         ]
 
@@ -64,15 +64,21 @@ class launch(Method):
             Files.remove(self.lock_path())
         if self.is_running():
             return self.err('err_dog_already_running')
-        Files.put_contents(self.lock_path(), str(os.getpid()))
-        type(self).LAUNCH_LEVEL = self.param_value('coward')
-        Application.IS_DOG = True
+        level = self.param_value('coward')
+        core = self.gdo_module()
+        lock_path = self.lock_path()
+        Files.put_contents(lock_path, str(os.getpid()))
         try:
+            if level is not None:
+                await core.save_config_val('launch_level', str(level))
+            type(self).LAUNCH_LEVEL = core.get_config_value('launch_level')
+            Application.IS_DOG = True
             signal.signal(signal.SIGUSR1, self.handle_sigusr1)
             IPC.send('base.ipc_dogpid')
             await self.mainloop()
         finally:
             type(self).LAUNCH_LEVEL = 0
+            Files.remove(lock_path)
         if Application.RESTARTING:
             Application.RESTARTING = False
             os.execv(sys.executable, [sys.executable, *sys.argv])
@@ -105,8 +111,7 @@ class launch(Method):
         flow_task = asyncio.create_task(Logger.flow_worker(flow_stop), name='dog-flow-log')
         try:
             type(self).SERVERS = type(self).enabled_servers()
-            if level := type(self).LAUNCH_LEVEL:
-                Logger.debug(f'Dog coward mode: launch level {level}.')
+            Logger.debug(f'Dog launch level: {type(self).LAUNCH_LEVEL}.')
             await Application.EVENTS.publish('dog_started')
             while Application.RUNNING:
                 Application.tick()
@@ -126,10 +131,7 @@ class launch(Method):
             time.sleep(1)
         finally:
             flow_stop.set()
-            try:
-                await flow_task
-            finally:
-                Files.remove(self.lock_path())
+            await flow_task
 
     def handle_sigusr1(self, event: str, args: any):
         self._signaled = True

@@ -5,4 +5,6 @@ msg_help_cheat_sheet_page = "Seite %d von %d. Mit --page=N wählst du eine Seite
 web_heartbeat_interval = "Browser-Heartbeat-Intervall"
 tt_web_heartbeat_interval = "Wie oft ein sichtbarer Browser-Tab nach Updates fragt. Module können seltener aktualisieren."
 err_server_coward = "%s kann auf Dog-Startstufe %d nicht gestartet werden."
-tt_launch_coward = "Startstufe: 0 = alle aktivierten Connectoren, 1 = ohne IRC, 2 = direkte Connectoren, 3 = nur lokale Connectoren."
+launch_level = "Dog-Startstufe"
+tt_launch_level = "Für den nächsten Dog-Start gespeichert: 0 = alle aktivierten Connectoren, 1 = ohne IRC, 2 = direkte Connectoren, 3 = nur lokale Connectoren."
+tt_launch_coward = "Dog-Startstufe (0–3) setzen und merken. Ohne Angabe gilt die gespeicherte Stufe aus Core."
