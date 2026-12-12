@@ -78,41 +78,43 @@ class help(Method):
                 module = method.gdo_module()
                 if module_name and module.get_name.casefold() != module_name.casefold():
                     continue
-                if not method.allows_connector():
-                    continue
                 try:
-                    if not method.has_permission(self._env_user, False):
-                        continue
-                    line = self.command_help(trigger, method).get_val()
+                    allowed = method.allows_connector() and method.has_permission(self._env_user, False)
                 except (GDOParamError, GDODBException):
-                    continue
-                rows.append((module.render_name(), trigger, ' '.join(line.split())))
+                    allowed = False
+                rows.append((trigger, method, allowed))
         if not rows:
             return GDT_String('help').text('msg_help_cheat_sheet_empty')
-        rows.sort()
+        rows.sort(key=lambda row: row[0])
 
         footer = ''
         if Application.get_mode() == Mode.render_irc:
             # IRC sends every line as a separate notice. Avoid enqueuing the
             # entire installation's command reference in one request.
-            size = 10
+            size = 5
             pages = (len(rows) + size - 1) // size
             page = min(self.param_value('page'), pages)
             rows = rows[(page - 1) * size:page * size]
             if pages > 1:
                 footer = t('msg_help_cheat_sheet_page', (page, pages))
 
-        lines, previous_module = [], None
-        for module, _, line in rows:
-            if module != previous_module:
-                if lines:
-                    lines.append('')
-                lines.append(module)
-                previous_module = module
-            lines.append(line)
+        output = GDT_PRE()
+        for index, (trigger, method, allowed) in enumerate(rows):
+            if index:
+                output.add_field(GDT_Glyph('\n\n'))
+            descr, usage = '', f'Usage: {trigger}'
+            try:
+                descr = method.gdo_render_descr().strip()
+                usage = method.render_cli_usage().strip()
+            except (GDOParamError, GDODBException):
+                allowed = False
+            output.add_field(GDT_HTML().text(f'### {trigger}'))
+            if not allowed:
+                output.add_fields(GDT_Glyph(' '), GDT_Colored('red').add_field(GDT_Glyph('(NO!)')))
+            output.add_field(GDT_HTML().text(f'\n{descr}\n{usage}' if descr else f'\n{usage}'))
         if footer:
-            lines.extend(('', footer))
-        return GDT_PRE().add_field(GDT_HTML().text('\n'.join(lines)))
+            output.add_field(GDT_HTML().text(f'\n\n{footer}'))
+        return output
 
     def show_all_commands(self):
         loader = ModuleLoader.instance()

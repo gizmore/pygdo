@@ -40,11 +40,11 @@ class HelpContextTest(unittest.TestCase):
         command.render_cli_usage.return_value = f'Usage: {trigger} <contact>'
         return command
 
-    def test_cheat_sheet_flag_uses_normal_help_and_keeps_channel_reply_private(self):
+    def test_cheat_sheet_lists_all_commands_and_keeps_channel_reply_private(self):
         method = help()
         parser = Parser(Mode.render_cli, None, None, None, None)
         with patch.object(parser, 'get_method', return_value=method):
-            parser.parse_line('help --sheet')
+            parser.parse_line('help --sheet=1')
         method._env_user = object()
         method._message = Mock()
         method._message._env_channel = object()
@@ -60,14 +60,21 @@ class HelpContextTest(unittest.TestCase):
         commands['contacts.missing'].has_permission.side_effect = GDODBException('missing table', 'SELECT')
         loader = Mock()
         loader._methods = {key: (lambda command=command: command) for key, command in commands.items()}
-        with (patch('gdo.core.method.help.ModuleLoader.instance', return_value=loader),
-              patch('gdo.core.GDT_String.t', side_effect=lambda key, args: '%s: %s %s' % args)):
+        with patch('gdo.core.method.help.ModuleLoader.instance', return_value=loader):
             sheet = method.gdo_execute()
         method._message.reply_privately.assert_called_once_with(notice=True)
-        self.assertEqual('Contacts\ncontacts.add: Show a contact. Usage: contacts.add <contact>\n'
-                         'contacts.hidden: Show a contact. Usage: contacts.hidden <contact>\n'
-                         'contacts.show: Show a contact. Usage: contacts.show <contact>',
-                         sheet.render(Mode.render_cli))
+        denied = {'contacts.denied', 'contacts.hidden_denied', 'contacts.missing', 'contacts.web'}
+        self.assertEqual(
+            '\n\n'.join(
+                f"### {trigger}{' (NO!)' if trigger in denied else ''}\n"
+                f'Show a contact.\nUsage: {trigger} <contact>'
+                for trigger in sorted(commands)
+            ),
+            sheet.render(Mode.render_txt),
+        )
+        self.assertIn('contacts.denied \x1b[31m(NO!)\x1b[0m', sheet.render(Mode.render_cli))
+        self.assertIn('contacts.web <span class="red">(NO!)</span>', sheet.render(Mode.render_html))
+        self.assertIn('contacts.web \x0304\x02\x02(NO!)', sheet.render(Mode.render_irc))
         self.assertIn('Usage: contacts.show &lt;contact&gt;', sheet.render(Mode.render_telegram))
         for command in commands.values():
             command.gdo_execute.assert_not_called()
@@ -81,12 +88,13 @@ class HelpContextTest(unittest.TestCase):
         loader._methods = {key: (lambda command=command: command) for key, command in commands.items()}
         with (patch.object(Application, 'get_mode', return_value=Mode.render_irc),
               patch('gdo.core.method.help.ModuleLoader.instance', return_value=loader),
-              patch('gdo.core.method.help.t', side_effect=lambda key, args: 'Page %d of %d' % args),
-              patch('gdo.core.GDT_String.t', side_effect=lambda key, args: '%s: %s %s' % args)):
+              patch('gdo.core.method.help.t', side_effect=lambda key, args: 'Page %d of %d' % args)):
             result = method.show_cheat_sheet('contacts').render(Mode.render_irc)
-        self.assertIn('Usage: contacts.cmd10 <contact>', result)
-        self.assertIn('Page 2 of 2', result)
-        self.assertNotIn('contacts.cmd09', result)
+        self.assertIn('Usage: contacts.cmd05 <contact>', result)
+        self.assertIn('Usage: contacts.cmd09 <contact>', result)
+        self.assertIn('Page 2 of 3', result)
+        self.assertNotIn('contacts.cmd04', result)
+        self.assertNotIn('contacts.cmd10', result)
 
     def test_listing_survives_unavailable_method_table(self):
         from unittest.mock import patch
