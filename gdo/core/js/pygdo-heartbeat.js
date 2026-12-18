@@ -9,11 +9,11 @@ window.gdo.heartbeat = {
 
     gdo_init() {
         this.ready = true;
-        if (window.gdo.config?.webAlerts) {
-            this.subscribe('alerts', this.interval(), (message) => {
-                if (typeof message === 'string') window.alert(message);
-            });
-        }
+        const notify = message => {
+            if (typeof message === 'string') window.alert(message);
+        };
+        if (window.gdo.config?.webAlerts) this.subscribe('alerts', this.interval(), notify);
+        if (window.gdo.config?.webSessionAlerts) this.subscribe('session_alerts', this.interval(), notify);
         document.addEventListener('visibilitychange', () => this.schedule());
         this.schedule();
     },

@@ -2,6 +2,9 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from gdo.base.Cache import Cache
+from gdo.base.Application import Application
+from gdo.base.Render import Mode
+from gdo.core.connector.Web import Web
 from gdo.core.WebAlerts import WebAlerts
 from gdo.core.method.web_heartbeat import web_heartbeat
 from gdo.core.module_core import module_core
@@ -54,6 +57,38 @@ class WebAlertsTest(unittest.IsolatedAsyncioTestCase):
         self.pipe.rpush.assert_called_once_with(self.pending, 'Hello')
         self.pipe.ltrim.assert_called_once_with(self.pending, -50, -1)
         self.pipe.expire.assert_called_once_with(self.pending, 7 * 86400)
+
+    async def test_private_guest_channels(self):
+        sessions = []
+        for i in (1, 2):
+            session = Mock()
+            session.get_id.return_value = str(i)
+            session.get_token.return_value = f'guest-{i}'
+            session.cookie_value.return_value = f'{i}:guest-{i}'
+            session.get_uid.return_value = '0'
+            sessions.append(session)
+        first, second = sessions
+        self.user.is_authenticated.return_value = False
+        web = Web()
+        channel = web.get_session_channel(first)
+        msg = Mock(_env_channel=channel, _result='Hello <guest>', _result_mode=Mode.render_txt)
+        self.assertTrue(await web.send_to_channel(msg))
+        key, payload = self.pipe.rpush.call_args.args
+        self.assertNotIn('guest-1', key)
+        self.pipe.expire.assert_called_once_with(key, 900)
+        messages = {key: payload.encode()}
+        self.redis.lpop.side_effect = lambda k: messages.pop(k, None)
+        for session, expected in ((second, {}), (first, {'session_alerts': 'Hello <guest>'}), (first, {})):
+            data = {}
+            with patch.object(Application, 'has_session', return_value=True), patch.object(
+                    Application, 'get_session', return_value=session):
+                await WebAlerts.on_web_heartbeat(self.user, {'session_alerts', 'alerts'}, data)
+            self.assertEqual(expected, data)
+        self.mail.assert_not_called()
+        first.get_uid.return_value = '42'
+        self.assertNotEqual(channel, web.get_session_channel(first))
+        first.is_persisted.return_value = False
+        self.assertIsNone(web.get_session_channel(first))
 
     def test_offline_with_confirmed_mail_does_not_leave_a_redis_copy(self):
         self.user.get_mail.return_value = 'confirmed@example.test'

@@ -198,4 +198,7 @@ class module_core(GDO_Module):
             'webHeartbeat': self.href('web_heartbeat', format='json'),
             'webHeartbeatMs': round(self.get_config_value('web_heartbeat_interval') * 1000),
             'webAlerts': Cache.RCACHE is not None and user.is_member() and user.is_authenticated(),
+            'webSessionAlerts': Cache.RCACHE is not None and Application.has_session()
+                                and Application.get_session() is not None
+                                and Application.get_session().is_persisted(),
         }

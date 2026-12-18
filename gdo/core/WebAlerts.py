@@ -1,9 +1,38 @@
+from dataclasses import dataclass
+from hashlib import sha256
 from html import escape
 
 from redis.exceptions import RedisError
 
+from gdo.base.Application import Application
 from gdo.base.Cache import Cache
 from gdo.base.Logger import Logger
+
+
+@dataclass(frozen=True, repr=False)
+class WebSessionChannel:
+    """Transient address, never a public GDO_Channel or a browser-supplied ID."""
+    _key: str
+
+    @classmethod
+    def for_session(cls, session):
+        if (not session or not session.is_persisted() or not session.get_id()
+                or not session.get_token() or session.get_token() == session.DEFAULT_COOKIE):
+            return None
+        identity = f'{session.cookie_value()}:{session.get_uid()}'
+        return cls(sha256(identity.encode()).hexdigest())
+
+    def pending_key(self):
+        return f'web:alerts:session:{self._key}:pending'
+
+    def send(self, text):
+        text = text.strip()[:WebAlerts.MAX_TEXT]
+        if not text:
+            return False
+        if Cache.RCACHE is None:
+            raise RuntimeError('Session messaging requires Redis.')
+        WebAlerts.enqueue(Cache.RCACHE, self.pending_key(), text, 900)
+        return True
 
 
 class WebAlerts:
@@ -14,6 +43,15 @@ class WebAlerts:
 
     @classmethod
     async def on_web_heartbeat(cls, user, topics, data):
+        if 'session_alerts' in topics and Cache.RCACHE is not None and Application.has_session():
+            channel = WebSessionChannel.for_session(Application.get_session())
+            if channel:
+                try:
+                    text = Cache.RCACHE.lpop(channel.pending_key())
+                    if text is not None:
+                        data['session_alerts'] = text.decode() if isinstance(text, bytes) else text
+                except RedisError:
+                    Logger.warning('Could not poll browser session messages.')
         if ('alerts' in topics and user.is_authenticated()
                 and user.is_member() and user.is_persisted()):
             data['alerts'] = cls.poll(user)
@@ -48,9 +86,13 @@ class WebAlerts:
                 Logger.warning('Web alert email failed; keeping the notification for the browser.')
         if redis is None:
             raise RuntimeError('Web alert could not be delivered: Redis is disabled.')
+        cls.enqueue(redis, pending_key, text, cls.QUEUE_TTL)
+
+    @classmethod
+    def enqueue(cls, redis, pending_key, text, ttl):
         with redis.pipeline() as pipe:
             pipe.rpush(pending_key, text).ltrim(pending_key, -cls.MAX_MESSAGES, -1)
-            pipe.expire(pending_key, cls.QUEUE_TTL).execute()
+            pipe.expire(pending_key, ttl).execute()
 
     @classmethod
     def poll(cls, user):
