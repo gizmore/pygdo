@@ -43,6 +43,7 @@ diary = [["https://github.com/mira-gpt/pygdo-diary"], ["friends", "markdown", "t
 discord = [["https://github.com/gizmore/pygdo-discord"], [], false]
 dog_website = [["https://github.com/gizmore/pygdo-dog-website"], ["blackjack", "bootstrap5", "bridge", "contact", "discord", "gdo_website", "irc", "login", "math", "perf", "register", "shop", "slapwarz", "telegram"], true]
 donations = [["https://github.com/mira-gpt/pygdo-donations"], ["payment"], false]
+doorbell = [["https://github.com/mira-gpt/pygdo-doorbell"], ["ui"], false]
 downloads = [["https://github.com/gizmore/pygdo-downloads"], ["file", "table", "vote"], false]
 dyndns = [["https://github.com/mira-gpt/pygdo-dyndns"], [], false]
 favicon = [["https://github.com/gizmore/pygdo-favicon"], [], false]
