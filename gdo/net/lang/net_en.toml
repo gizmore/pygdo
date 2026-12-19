@@ -1,4 +1,5 @@
 module_net = "Networking"
+err_invalid_domain = "Enter a domain such as example.org, without a scheme, port or path."
 
 url = "URL"
 
