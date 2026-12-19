@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 import datetime
 import re
@@ -138,6 +139,13 @@ class Logger:
                 cls._flow_dropped += len(lines) + dropped
 
     @staticmethod
+    def _open_log(path, flags):
+        # Apply the configured creation mode without changing the process
+        # umask or chmod'ing existing logs owned by another service.
+        mode = WithPygdo.application().config('file.mode.file', '0o0600')
+        return os.open(path, flags, int(mode, 0) if isinstance(mode, str) else mode)
+
+    @staticmethod
     def _write_flow_batch(base, lines, dropped):
         if not base:
             return
@@ -145,7 +153,7 @@ class Logger:
         batch = '\n'.join(lines) + '\n' if lines else ''
         if dropped:
             batch += f'flow: {dropped} lines dropped\n'
-        with open(f'{base}{day}_dog-flow.log', 'a', encoding='utf8') as out:
+        with open(f'{base}{day}_dog-flow.log', 'a', encoding='utf8', opener=Logger._open_log) as out:
             out.write(batch)
 
     @classmethod
@@ -155,15 +163,20 @@ class Logger:
         user = cls.get_user()
         if user:
             pre += user.get_name() + " - "
-        with open(f"{cls._base}{path}", 'a', encoding='utf8') as fo:
+        with open(f"{cls._base}{path}", 'a', encoding='utf8', opener=cls._open_log) as fo:
             fo.write(f'{pre}{content}\n')
             cls.LINES_WRITTEN += 1 #PYPP#DELETE#
         if user and user_log and user.get_id() is not None:
             dir_name = cls.user_log_dir(user)
-            WithPygdo.util('Files').create_dir(dir_name)
-            with open(f"{dir_name}{path}", 'a', encoding='utf8') as fo:
-                fo.write(f'{pre}{content}\n')
-            cls.LINES_WRITTEN += 1 #PYPP#DELETE#
+            # The primary log already contains the entry. A second service
+            # account may own today's user copy; don't fail the request.
+            try:
+                WithPygdo.util('Files').create_dir(dir_name)
+                with open(f"{dir_name}{path}", 'a', encoding='utf8', opener=cls._open_log) as fo:
+                    fo.write(f'{pre}{content}\n')
+                cls.LINES_WRITTEN += 1 #PYPP#DELETE#
+            except PermissionError:
+                sys.stderr.write("PyGDO: permission denied writing user log copy.\n")
 
     @classmethod
     async def awrite(cls, path: str, content: str, user_log: bool = True):
@@ -172,15 +185,18 @@ class Logger:
         user = cls.get_user()
         if user:
             pre += user.get_name() + " - "
-        async with aiofiles.open(f"{cls._base}{path}", 'a', encoding='utf8') as fo:
+        async with aiofiles.open(f"{cls._base}{path}", 'a', encoding='utf8', opener=cls._open_log) as fo:
             await fo.write(f"{pre}{content}\n")
             cls.LINES_WRITTEN += 1  #PYPP#DELETE#
         if user and user_log and user.get_id() is not None:
             dir_name = cls.user_log_dir(user)
-            await WithPygdo.util('Files').acreate_dir(dir_name)
-            async with aiofiles.open(f"{dir_name}{path}", 'a', encoding='utf8') as fo:
-                await fo.write(f"{pre}{content}\n")
-                cls.LINES_WRITTEN += 1  #PYPP#DELETE#
+            try:
+                await WithPygdo.util('Files').acreate_dir(dir_name)
+                async with aiofiles.open(f"{dir_name}{path}", 'a', encoding='utf8', opener=cls._open_log) as fo:
+                    await fo.write(f"{pre}{content}\n")
+                    cls.LINES_WRITTEN += 1  #PYPP#DELETE#
+            except PermissionError:
+                sys.stderr.write("PyGDO: permission denied writing user log copy.\n")
 
     @classmethod
     def traceback(cls, ex, show_locals: bool = False) -> str:

@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from copy import copy
 
 from gdo.base.GDO import GDO
 from gdo.base.Application import Application
@@ -46,12 +47,18 @@ class MethodCrud(MethodForm):
     def crud_gdo(self) -> GDO | None:
         return self.param_value(self.crud_name(), False)
 
+    def add_crud_fields(self, form: GDT_Form, gdo: GDO | None) -> None:
+        # Table columns are shared and rebound whenever another row is read.
+        # Bind explicit defaults on create and keep the submitted fields local.
+        target = gdo if gdo is not None else self.gdo_table().blank()
+        self._crud_fields = [copy(field) for field in self.gdo_form_fields(target)]
+        form.add_fields(*self._crud_fields)
+
     def gdo_create_form(self, form: GDT_Form) -> None:
         if Application.IS_HTTP:
             form.add_field(GDT_CSRF())
         gdo = self.crud_gdo()
-        target = gdo or self.gdo_table()
-        form.add_fields(*self.gdo_form_fields(target))
+        self.add_crud_fields(form, gdo)
         if gdo and self.feature_update():
             form.actions().add_field(self.crud_edit_button())
             if self.feature_delete():
@@ -71,7 +78,7 @@ class MethodCrud(MethodForm):
     def form_values(self) -> dict[str, str]:
         return {
             field.get_name(): field.get_val()
-            for field in self.gdo_form_fields(self.crud_gdo() or self.gdo_table())
+            for field in self._crud_fields
         }
 
     def on_create(self):
