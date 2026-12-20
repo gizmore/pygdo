@@ -11,6 +11,20 @@ from gdo.base.IPC import IPC
 
 
 class IPCWakeupTest(GDOTestCase):
+    async def test_delayed_web_notification_never_rewrites_config(self):
+        from gdo.base.method.ipc_modconf import ipc_modconf
+        with patch.object(Application, 'get_mode'):
+            method = ipc_modconf()
+        module = MagicMock()
+        method.get_module = lambda: module
+        method.param_val = {'key': 'mira_livemode', 'value': 'show'}.get
+        with (patch.object(Application, 'IS_HTTP', True),
+              patch('gdo.base.method.ipc_modconf.GDO_ModuleVal.table') as table):
+            table.return_value.get_by_id.return_value.gdo_val.return_value = 'night'
+            await method.gdo_execute()
+        module.module_config().get.return_value.val.assert_called_once_with('night')
+        module.save_config_val.assert_not_called()
+
     def setUp(self):
         self.old_pid = IPC.PID
         self.old_next_check = IPC.DOG_NEXT_CHECK

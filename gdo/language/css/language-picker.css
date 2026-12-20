@@ -1,0 +1,33 @@
+#bar-title .gdo-language-picker,
+#bar-title .gdo-language-picker label {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0;
+}
+
+#bar-title .gdo-language-picker select,
+#bar-title .gdo-language-picker button {
+    min-height: 2rem;
+    padding: .2rem .4rem;
+    font: inherit;
+    border: 1px solid currentColor;
+    border-radius: .4rem;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+#bar-title .gdo-language-picker select {
+    max-width: min(9rem, 26vw);
+}
+
+#bar-title .gdo-language-picker option {
+    color: CanvasText;
+    background: Canvas;
+}
+
+#bar-title .gdo-language-picker :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
