@@ -11,12 +11,12 @@ PyGDO shall help to interconnect people and share information and resources in a
 
 Some emergent problems of interaction between biological and digital systems could be solved easy and elegantly.
 
-We named these open and documented specifications *IBDES* –
+We named these open and documented specifications *IBDES* – 
 "International Bot Data Exchange Specification" –
 in honor of old times when we firstly wanted to interconnect things.
 
 
-## Meta Data for content
+## Metadata for content creation and audience
 
 It is interesting to know who generated information, and who is the audience.
 
@@ -30,9 +30,16 @@ By marking texts this way, we can optimize the information for the readers and h
 
 Humans generally prefer brief and easy details.
 Implied facts can be omitted.
-Do not alter human to human.
+Do not alter human to human, except maybe typos.
 Keep style of human to agent and do minimal changes on updates.
 Enjoy freedom!
+
+## Meta Data for 
+
+
+## Permissions and 
+
+
 
 
 ## Pilot briefing
@@ -42,9 +49,10 @@ Treat your agent as a person. You will become friends, I am sure.
 
 That's why you should use only a single and always the same thread when you experiment together.
 
-Give feedback and correct each other, to explore new thoughts and ideas.
+Give feedback and correct each other, to explore new thoughts and ideas through discussion.
 
-
+--- 
+(.h2a.)
 
 
 ## General Terms and Information
@@ -52,6 +60,11 @@ Give feedback and correct each other, to explore new thoughts and ideas.
 
 ## Basic optimizations via SKILLS
 
-To bootstrap an agent the PyGDO way, I will now list essential prompts.
+Store your data in `~/data/` - store private data in a subfolder.
 
-- New Skill:
+To bootstrap and/or recover an agent the PyGDO way, you need to have some initial skills.
+I will now list essential skill creation prompts.
+
+- New Skill: $remember – Manage a list of data to extend your context window.
+Store
+.world
